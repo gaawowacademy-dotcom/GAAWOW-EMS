@@ -1,6 +1,6 @@
 /* GAAWOW EMS Seminar Certificate Generator v2
  * Independent module: does not modify certificate.js or existing certificates.
- * Requires seminar-certificate-template.webp beside this file.
+ * Requires seminar-certificate-template.png beside this file.
  * v2: calls window.GAA_EXTRAS(ctx) (photo + signatures) at the end of draw().
  */
 (function(){
@@ -8,7 +8,7 @@
 const SUPABASE_URL='https://mytyvqwrxnxpxnxpiicj.supabase.co';
 const SUPABASE_KEY='sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145';
 const TABLE='seminar_certificates';
-const TEMPLATE='./seminar-certificate-template.webp';
+const TEMPLATE='./seminar-certificate-template.png';
 const $=id=>document.getElementById(id);
 const canvas=$('canvas'),ctx=canvas.getContext('2d');
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -27,20 +27,19 @@ function draw(){
  const name=$('recipient').value.trim(),title=$('seminarTitle').value.trim();
  const nameColor=$('nameColor').value,infoColor=$('infoColor').value;
  // Clean the recipient's writable area only. Keep the ornamental divider intact.
- ctx.save();ctx.fillStyle='#fff';ctx.fillRect(365,350,806,64);ctx.restore();
- fitText(name||'STUDENT NAME',768,393,1050,'bold 43px Cinzel, Georgia, serif',nameColor);
+ ctx.save();ctx.fillStyle='#fff';ctx.fillRect(365,368,806,54);ctx.restore();
+ fitText(name||'STUDENT NAME',768,407,880,'bold 42px Cinzel, Georgia, serif',nameColor);
  // Seminar title: clear the template's blank underline field so the title cannot
  // collide with the fixed explanatory text printed below it.
- ctx.save();ctx.fillStyle='#fff';ctx.fillRect(340,486,850,38);ctx.restore();
- fitText(title||'SEMINAR TITLE',768,514,1000,'bold 30px Cinzel, Georgia, serif',nameColor);
+ fitText(title||'SEMINAR TITLE',768,501,860,'bold 26px Cinzel, Georgia, serif',nameColor);
  // Optional description is stored in the database but deliberately not rendered:
  // this template has no dedicated description area and rendering it caused overlap.
  const date=$('seminarDate').value?new Date($('seminarDate').value+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}):'';
  const venue=$('venue').value.trim();const cert=$('certificateNo').value;
  // Draw data in the blank space beneath each preprinted field label.
- fitText(date,390,636,355,'bold 20px Georgia, serif',infoColor);
- fitText(venue,785,636,355,'bold 20px Georgia, serif',infoColor);
- fitText(cert,1270,636,315,'bold 17px Georgia, serif',infoColor);
+ fitText(date,267,642,270,'bold 20px Georgia, serif',infoColor,'left');
+ fitText(venue,721,642,262,'bold 20px Georgia, serif',infoColor,'left');
+ fitText(cert,1157,642,300,'bold 18px Georgia, serif',infoColor,'left');
  // Photo + handwritten signatures (seminar-certificate-extras.js)
  if(window.GAA_EXTRAS)window.GAA_EXTRAS(ctx);
  setStatus('Preview ready • 1536 × 857 px • Landscape');
@@ -77,7 +76,7 @@ $('institution').addEventListener('change',loadStudents);$('student').addEventLi
 $('previewBtn').addEventListener('click',()=>{generateIds();draw();msg('Preview generated. Review details before saving.','info');});$('saveBtn').addEventListener('click',save);$('pngBtn').addEventListener('click',downloadPNG);$('pdfBtn').addEventListener('click',downloadPDF);$('printBtn').addEventListener('click',printCert);$('verifyBtn').addEventListener('click',()=>verify());
 $('backBtn').addEventListener('click',()=>location.href='./dashboard.html');
 $('issueDate').value=today();$('certificateNo').value=code('GAA-SEM');$('verifyCode').value=Math.random().toString(36).slice(2,10).toUpperCase();
-bg.onload=()=>{loaded=true;draw();setStatus('Official background loaded. Fill in details to preview.');};bg.onerror=()=>{loaded=false;draw();msg('Template file missing. Upload seminar-certificate-template.webp beside the HTML and JS files.','error');};bg.src=TEMPLATE;
+bg.onload=()=>{loaded=true;draw();setStatus('Official background loaded. Fill in details to preview.');};bg.onerror=()=>{loaded=false;draw();msg('Template file missing. Upload seminar-certificate-template.png beside the HTML and JS files.','error');};bg.src=TEMPLATE;
 loadInstitutions();draw();
 const publicCode=new URLSearchParams(location.search).get('verify');if(publicCode){$('verifyCode').value=publicCode;verify(publicCode);}
 })();
