@@ -79,3 +79,6 @@ const CANDIDATES=['./seminar-certificate-template.png','./seminar-certificate-te
 bg.onload=()=>{loaded=true;draw();setStatus('Official background loaded. Fill in details to preview.');};
 bg.onerror=()=>{ci++;if(ci<CANDIDATES.length){bg.src=CANDIDATES[ci];}else{loaded=false;draw();msg('Template file missing. Upload seminar-certificate-template.png beside the HTML and JS files.','error');}};
 bg.src=CANDIDATES[0];
+loadInstitutions();draw();
+const publicCode=new URLSearchParams(location.search).get('verify');if(publicCode){$('verifyCode').value=publicCode;verify(publicCode);}
+})();
