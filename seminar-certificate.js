@@ -73,8 +73,8 @@ function printCert(){draw();const url=exportURL();if(!url)return;const w=window.
 async function verify(codeOverride){const code=(typeof codeOverride==='string'?codeOverride:$('verifyCode').value).trim();if(!code){msg('Generate a verification code first.','error');return;}const {data,error}=await sb.rpc('verify_seminar_certificate',{p_verify_code:code});if(error){msg('Verification failed. Confirm the setup SQL is installed: '+error.message,'error');return;}const row=Array.isArray(data)?data[0]:data;if(!row){msg('Certificate not found. This code is not registered.','error');return;}const state=String(row.status||'').toUpperCase();msg(`${state==='VALID'?'VERIFIED':'RECORD FOUND'} • ${row.student_name} • ${row.seminar_title} • ${row.institution_name} • ${state}`,'success');}
 
 /* ============ Photo + QR + signatures (built in) ============ */
-const LKEY='gaawowSeminarLayout5';
-const LDEF={photoOn:true,photoX:1390,photoY:388,photoSize:188,qrOn:true,qrX:1395,qrY:553,qrSize:76,sigOn:true,regX:350,regY:708,dirX:1195,dirY:710,sigSize:54};
+const LKEY='gaawowSeminarLayout6';
+const LDEF={photoOn:true,photoX:1390,photoY:388,photoSize:188,qrOn:true,qrX:1440,qrY:570,qrSize:111,sigOn:true,regX:350,regY:708,dirX:1195,dirY:710,sigSize:54};
 let L;try{L=Object.assign({},LDEF,JSON.parse(localStorage.getItem(LKEY)||'{}'));}catch(e){L=Object.assign({},LDEF);}
 const LIDS={photoOn:'lyPhotoOn',photoX:'lyPhotoX',photoY:'lyPhotoY',photoSize:'lyPhotoSize',qrOn:'lyQrOn',qrX:'lyQrX',qrY:'lyQrY',qrSize:'lyQrSize',sigOn:'lySigOn',regX:'lyRegX',regY:'lyRegY',dirX:'lyDirX',dirY:'lyDirY',sigSize:'lySigSize'};
 const FONT_REG="'Mrs Saint Delafield','Brush Script MT',cursive",FONT_DIR="'Herr Von Muellerhoff','Brush Script MT',cursive";
@@ -93,11 +93,13 @@ function drawQR(c){
  if(!L.qrOn||typeof window.qrcode!=='function')return;
  const code=$('verifyCode').value.trim();if(!code)return;
  let q;try{q=window.qrcode(0,'L');q.addData(verifyUrl());q.make();}catch(e){return;}
- const n=q.getModuleCount(),size=L.qrSize,cell=size/n,pad=6,x0=L.qrX-size/2,y0=L.qrY-size/2;
- c.save();c.fillStyle='#fff';c.strokeStyle='#D4AF37';c.lineWidth=2;
- c.fillRect(x0-pad,y0-pad,size+2*pad,size+2*pad);c.strokeRect(x0-pad,y0-pad,size+2*pad,size+2*pad);
- c.fillStyle='#0A1A44';
- for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(x0+k*cell,y0+r*cell,cell+0.4,cell+0.4);
+ // Whole-pixel modules (crisp, scannable): module size = floor(target size / module count)
+ const n=q.getModuleCount(),cell=Math.max(2,Math.floor(L.qrSize/n)),size=n*cell,pad=5;
+ const x0=Math.round(L.qrX-size/2),y0=Math.round(L.qrY-size/2);
+ c.save();c.imageSmoothingEnabled=false;
+ c.fillStyle='#fff';c.fillRect(x0-pad,y0-pad,size+2*pad,size+2*pad);
+ c.fillStyle='#000';
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(x0+k*cell,y0+r*cell,cell,cell);
  c.restore();
 }
 function sign(c,text,x,y,fam){
