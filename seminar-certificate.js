@@ -61,7 +61,7 @@ async function loadStudents(){
  studentRows=data||[];$('student').innerHTML='<option value="">Select student</option>'+studentRows.map(s=>`<option value="${s.id}">${escapeText(s.full_name)}${s.student_id?' · '+escapeText(s.student_id):''}</option>`).join('');
 }
 function studentChanged(){const s=getStudent();$('recipient').value=s?.full_name||'';draw();useStudentPhoto();}
-function verifyUrl(){return location.origin+location.pathname+'?verify='+encodeURIComponent($('verifyCode').value);}
+function verifyUrl(){return location.origin+location.pathname.replace(/[^\/]*$/,'')+'verify.html?s='+encodeURIComponent($('verifyCode').value);}
 async function save(){clearMsg();const s=getStudent(),i=getInstitution();if(!i||!s||!$('seminarTitle').value.trim()||!$('seminarDate').value||!$('venue').value.trim()){msg('Select institution and student, and complete Seminar Title, Date and Venue.','error');return;}
 const {data:auth,error:authErr}=await sb.auth.getUser();if(authErr||!auth?.user){msg('Please sign in again before saving.','error');return;}
 generateIds();const payload={institution_id:i.id,student_id:s.id,student_name_snapshot:s.full_name,seminar_title:$('seminarTitle').value.trim(),seminar_description:$('seminarDescription').value.trim()||null,seminar_date:$('seminarDate').value,venue:$('venue').value.trim(),certificate_no:$('certificateNo').value,verify_code:$('verifyCode').value,issue_date:$('issueDate').value||today(),registrar_name:$('registrar').value.trim()||null,director_name:$('director').value.trim()||null,status:'valid',issued_by:auth.user.id,verification_url:verifyUrl()};
