@@ -1008,13 +1008,168 @@
         window.navigator.standalone === true
       ) {
 
-        console.log(
-          "GAAWOW EMS is running as an installed app."
+/* ==========================================
+   GAAWOW EMS PWA UPDATE MANAGER
+   ========================================== */
+
+(function () {
+
+  "use strict";
+
+  if (!("serviceWorker" in navigator)) return;
+
+  let refreshing = false;
+  let registration = null;
+
+  function createUpdateNotice() {
+
+    if (document.getElementById("gaawowUpdateNotice")) {
+      return;
+    }
+
+    const notice = document.createElement("div");
+
+    notice.id = "gaawowUpdateNotice";
+
+    notice.style.cssText = `
+      position:fixed;
+      left:15px;
+      right:15px;
+      bottom:20px;
+      z-index:99999;
+      background:#0B1E63;
+      color:#ffffff;
+      padding:16px;
+      border-radius:14px;
+      box-shadow:0 8px 30px rgba(0,0,0,.3);
+      font-family:Arial,sans-serif;
+      display:none;
+    `;
+
+    notice.innerHTML = `
+      <div style="font-weight:800;margin-bottom:7px">
+        GAAWOW EMS Update Available
+      </div>
+
+      <div style="font-size:13px;line-height:1.5;margin-bottom:12px">
+        A new version is ready. Finish your current work
+        before updating the application.
+      </div>
+
+      <button id="gaawowUpdateNow"
+        type="button"
+        style="
+          width:100%;
+          padding:12px;
+          border:0;
+          border-radius:9px;
+          background:#D4AF37;
+          color:#0B1E63;
+          font-weight:800;
+          cursor:pointer;
+        ">
+        UPDATE APP
+      </button>
+    `;
+
+    document.body.appendChild(notice);
+
+    document.getElementById("gaawowUpdateNow")
+      .addEventListener("click", function () {
+
+        if (!registration || !registration.waiting) return;
+
+        this.disabled = true;
+        this.textContent = "UPDATING...";
+
+        registration.waiting.postMessage(
+          "GAAWOW_SKIP_WAITING"
         );
 
+      });
+
+  }
+
+  function showUpdateNotice() {
+
+    createUpdateNotice();
+
+    document.getElementById("gaawowUpdateNotice")
+      .style.display = "block";
+
+  }
+
+  window.addEventListener("load", async function () {
+
+    try {
+
+      registration =
+        await navigator.serviceWorker.register(
+          "/GAAWOW-EMS/service-worker.js",
+          { scope: "/GAAWOW-EMS/" }
+        );
+
+      console.log("GAAWOW EMS PWA registered.");
+
+      await registration.update();
+
+      if (registration.waiting) {
+        showUpdateNotice();
       }
 
-    })();
+      registration.addEventListener(
+        "updatefound",
+        function () {
+
+          const newWorker = registration.installing;
+
+          if (!newWorker) return;
+
+          newWorker.addEventListener(
+            "statechange",
+            function () {
+
+              if (
+                newWorker.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+
+                showUpdateNotice();
+
+              }
+
+            }
+          );
+
+        }
+      );
+
+    } catch (error) {
+
+      console.error(
+        "GAAWOW EMS update manager error:",
+        error
+      );
+
+    }
+
+  });
+
+  navigator.serviceWorker.addEventListener(
+    "controllerchange",
+    function () {
+
+      if (refreshing) return;
+
+      refreshing = true;
+
+      window.location.reload();
+
+    }
+  );
+
+})();
+
 
   </script>
 
