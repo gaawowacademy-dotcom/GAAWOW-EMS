@@ -74,7 +74,7 @@ async function verify(codeOverride){const code=(typeof codeOverride==='string'?c
 
 /* ============ Photo + QR + signatures (built in) ============ */
 const LKEY='gaawowSeminarLayout5';
-const LDEF={photoOn:true,photoX:1390,photoY:388,photoSize:188,qrOn:true,qrX:1395,qrY:551,qrSize:72,sigOn:true,regX:350,regY:708,dirX:1195,dirY:710,sigSize:54};
+const LDEF={photoOn:true,photoX:1390,photoY:388,photoSize:188,qrOn:true,qrX:1395,qrY:553,qrSize:76,sigOn:true,regX:350,regY:708,dirX:1195,dirY:710,sigSize:54};
 let L;try{L=Object.assign({},LDEF,JSON.parse(localStorage.getItem(LKEY)||'{}'));}catch(e){L=Object.assign({},LDEF);}
 const LIDS={photoOn:'lyPhotoOn',photoX:'lyPhotoX',photoY:'lyPhotoY',photoSize:'lyPhotoSize',qrOn:'lyQrOn',qrX:'lyQrX',qrY:'lyQrY',qrSize:'lyQrSize',sigOn:'lySigOn',regX:'lyRegX',regY:'lyRegY',dirX:'lyDirX',dirY:'lyDirY',sigSize:'lySigSize'};
 const FONT_REG="'Mrs Saint Delafield','Brush Script MT',cursive",FONT_DIR="'Herr Von Muellerhoff','Brush Script MT',cursive";
@@ -90,14 +90,14 @@ function drawPhoto(c){
  c.save();c.lineWidth=3;c.strokeStyle='#D4AF37';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.restore();
 }
 function drawQR(c){
- if(!L.qrOn||!window.QRCode||!window.QRCode.create)return;
+ if(!L.qrOn||typeof window.qrcode!=='function')return;
  const code=$('verifyCode').value.trim();if(!code)return;
- let qr;try{qr=window.QRCode.create(verifyUrl(),{errorCorrectionLevel:'M'});}catch(e){return;}
- const n=qr.modules.size,size=L.qrSize,cell=size/n,pad=6,x0=L.qrX-size/2,y0=L.qrY-size/2;
+ let q;try{q=window.qrcode(0,'L');q.addData(verifyUrl());q.make();}catch(e){return;}
+ const n=q.getModuleCount(),size=L.qrSize,cell=size/n,pad=6,x0=L.qrX-size/2,y0=L.qrY-size/2;
  c.save();c.fillStyle='#fff';c.strokeStyle='#D4AF37';c.lineWidth=2;
  c.fillRect(x0-pad,y0-pad,size+2*pad,size+2*pad);c.strokeRect(x0-pad,y0-pad,size+2*pad,size+2*pad);
  c.fillStyle='#0A1A44';
- for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.modules.get(r,k))c.fillRect(x0+k*cell,y0+r*cell,cell+0.4,cell+0.4);
+ for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(x0+k*cell,y0+r*cell,cell+0.4,cell+0.4);
  c.restore();
 }
 function sign(c,text,x,y,fam){
