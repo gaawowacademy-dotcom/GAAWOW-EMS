@@ -1,7 +1,10 @@
 /* GAAWOW EMS Seminar Certificate Generator v2
- * Independent module: does not modify certificate.js or existing certificates.
- * Requires seminar-certificate-template.png beside this file.
- * v2: calls window.GAA_EXTRAS(ctx) (photo + signatures) at the end of draw().
+ * Files (all in the same folder):
+ *   seminar-certificate.html
+ *   seminar-certificate.js            (this file)
+ *   seminar-certificate-extras.js     (photo + QR + signatures)
+ *   seminar-certificate-template.png  (background, 1536 x 857)
+ * v2: calls window.GAA_EXTRAS(ctx) at the end of draw().
  */
 (function(){
 'use strict';
@@ -29,18 +32,14 @@ function draw(){
  // Clean the recipient's writable area only. Keep the ornamental divider intact.
  ctx.save();ctx.fillStyle='#fff';ctx.fillRect(365,368,806,54);ctx.restore();
  fitText(name||'STUDENT NAME',768,407,880,'bold 42px Cinzel, Georgia, serif',nameColor);
- // Seminar title: clear the template's blank underline field so the title cannot
- // collide with the fixed explanatory text printed below it.
  fitText(title||'SEMINAR TITLE',768,501,860,'bold 26px Cinzel, Georgia, serif',nameColor);
- // Optional description is stored in the database but deliberately not rendered:
- // this template has no dedicated description area and rendering it caused overlap.
+ // Optional description is stored in the database but deliberately not rendered.
  const date=$('seminarDate').value?new Date($('seminarDate').value+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'}):'';
  const venue=$('venue').value.trim();const cert=$('certificateNo').value;
- // Draw data in the blank space beneath each preprinted field label.
  fitText(date,267,642,270,'bold 20px Georgia, serif',infoColor,'left');
  fitText(venue,721,642,262,'bold 20px Georgia, serif',infoColor,'left');
  fitText(cert,1157,642,300,'bold 18px Georgia, serif',infoColor,'left');
- // Photo + handwritten signatures (seminar-certificate-extras.js)
+ // Photo + QR + handwritten signatures (seminar-certificate-extras.js)
  if(window.GAA_EXTRAS)window.GAA_EXTRAS(ctx);
  setStatus('Preview ready • 1536 × 857 px • Landscape');
 }
