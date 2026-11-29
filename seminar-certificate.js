@@ -75,10 +75,7 @@ $('institution').addEventListener('change',loadStudents);$('student').addEventLi
 $('previewBtn').addEventListener('click',()=>{generateIds();draw();msg('Preview generated. Review details before saving.','info');});$('saveBtn').addEventListener('click',save);$('pngBtn').addEventListener('click',downloadPNG);$('pdfBtn').addEventListener('click',downloadPDF);$('printBtn').addEventListener('click',printCert);$('verifyBtn').addEventListener('click',()=>verify());
 $('backBtn').addEventListener('click',()=>location.href='./dashboard.html');
 $('issueDate').value=today();$('certificateNo').value=code('GAA-SEM');$('verifyCode').value=Math.random().toString(36).slice(2,10).toUpperCase();
-const CANDIDATES=['./seminar-certificate-template.png','./seminar-certificate-template.jpg','./seminar-certificate-template.jpeg'];let ci=0;
-bg.onload=()=>{loaded=true;draw();setStatus('Official background loaded. Fill in details to preview.');};
-bg.onerror=()=>{ci++;if(ci<CANDIDATES.length){bg.src=CANDIDATES[ci];}else{loaded=false;draw();msg('Template file missing. Upload seminar-certificate-template.png beside the HTML and JS files.','error');}};
-bg.src=CANDIDATES[0];
+bg.onload=()=>{loaded=true;draw();setStatus('Official background loaded. Fill in details to preview.');};bg.onerror=()=>{loaded=false;draw();msg('Template file missing. Upload seminar-certificate-template.png beside the HTML and JS files.','error');};bg.src=TEMPLATE;
 loadInstitutions();draw();
 const publicCode=new URLSearchParams(location.search).get('verify');if(publicCode){$('verifyCode').value=publicCode;verify(publicCode);}
 })();
