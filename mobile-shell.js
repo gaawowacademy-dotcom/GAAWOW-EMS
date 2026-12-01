@@ -52,6 +52,32 @@
     });
 
     document.body.appendChild(nav);
+
+    /* SKELETON LOADERS */
+    var ids = [
+      "institutionCount", "studentCount", "teacherCount", "certificateCount",
+      "academicTotalResults", "academicPublishedResults", "academicPendingResults",
+      "academicPassedResults", "academicFailedResults", "academicAverage",
+      "academicStudentsWithResults", "academicSubjectCount"
+    ];
+
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+
+      el.classList.add("skeleton");
+
+      var obs = new MutationObserver(function () {
+        el.classList.remove("skeleton");
+        obs.disconnect();
+      });
+      obs.observe(el, { childList: true, characterData: true, subtree: true });
+
+      setTimeout(function () {
+        el.classList.remove("skeleton");
+        obs.disconnect();
+      }, 10000);
+    });
   }
 
   if (document.readyState === "loading") {
