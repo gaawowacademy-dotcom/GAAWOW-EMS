@@ -1,8 +1,9 @@
+
 /* =========================================================
    GAAWOW EMS
    PUBLIC CERTIFICATE VERIFICATION
    + ACADEMIC RESULTS
-   FINAL STABLE VERSION
+   SECURE DISPLAY VERSION
    ========================================================= */
 
 "use strict";
@@ -30,7 +31,6 @@ document.addEventListener("DOMContentLoaded", function () {
       SUPABASE_KEY
     );
 
-
   /* =======================================================
      DOM
      ======================================================= */
@@ -44,45 +44,27 @@ document.addEventListener("DOMContentLoaded", function () {
   const resultBox =
     document.getElementById("result");
 
-
   if (!form || !codeInput || !resultBox) {
-
-    console.error(
-      "Verify page elements are missing."
-    );
-
+    console.error("Verify page elements are missing.");
     return;
   }
-
 
   /* =======================================================
      SUBJECT ORDER
      ======================================================= */
 
   const SUBJECT_ORDER = [
-
     "first aid",
-
     "anatomy & physiology",
-
     "anatomy and physiology",
-
     "epidemiology",
-
     "epi",
-
     "parasitology",
-
     "pathology",
-
     "nutrition",
-
     "pharmacology",
-
     "practice"
-
   ];
-
 
   /* =======================================================
      STATUS
@@ -127,7 +109,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   };
 
-
   /* =======================================================
      HTML ESCAPE
      ======================================================= */
@@ -149,7 +130,6 @@ document.addEventListener("DOMContentLoaded", function () {
       .replace(/'/g, "&#039;");
   }
 
-
   /* =======================================================
      DATE
      ======================================================= */
@@ -166,11 +146,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const date =
       new Date(raw + "T00:00:00");
 
-    if (
-      Number.isNaN(
-        date.getTime()
-      )
-    ) {
+    if (Number.isNaN(date.getTime())) {
       return escapeHtml(raw);
     }
 
@@ -184,7 +160,6 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
-
   /* =======================================================
      GRADE
      ======================================================= */
@@ -194,37 +169,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const percentage =
       Number(value);
 
-    if (
-      Number.isNaN(
-        percentage
-      )
-    ) {
+    if (Number.isNaN(percentage)) {
       return "F";
     }
 
-    if (percentage >= 90) {
-      return "A+";
-    }
-
-    if (percentage >= 80) {
-      return "A";
-    }
-
-    if (percentage >= 70) {
-      return "B";
-    }
-
-    if (percentage >= 60) {
-      return "C";
-    }
-
-    if (percentage >= 50) {
-      return "D";
-    }
+    if (percentage >= 90) return "A+";
+    if (percentage >= 80) return "A";
+    if (percentage >= 70) return "B";
+    if (percentage >= 60) return "C";
+    if (percentage >= 50) return "D";
 
     return "F";
   }
-
 
   /* =======================================================
      VERIFY CODE NORMALIZER
@@ -250,17 +206,12 @@ document.addEventListener("DOMContentLoaded", function () {
         url.searchParams.get("code");
 
       if (code) {
-
-        return decodeURIComponent(
-          code
-        ).trim();
-
+        return code.trim();
       }
 
     } catch (_) {
       /* Normal code */
     }
-
 
     /* verify.html?code=XXXX */
 
@@ -284,18 +235,12 @@ document.addEventListener("DOMContentLoaded", function () {
         raw.split("&")[0];
 
       try {
-
-        raw =
-          decodeURIComponent(raw);
-
+        raw = decodeURIComponent(raw);
       } catch (_) {}
-
     }
-
 
     return raw.trim();
   }
-
 
   /* =======================================================
      SHOW RESULT
@@ -309,7 +254,6 @@ document.addEventListener("DOMContentLoaded", function () {
     resultBox.style.display =
       "block";
   }
-
 
   /* =======================================================
      LOADING
@@ -336,7 +280,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     `);
   }
-
 
   /* =======================================================
      ERROR
@@ -367,7 +310,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     `);
   }
-
 
   /* =======================================================
      NOT FOUND
@@ -407,7 +349,6 @@ document.addEventListener("DOMContentLoaded", function () {
     `);
   }
 
-
   /* =======================================================
      ACADEMIC RESULTS
      ======================================================= */
@@ -441,56 +382,36 @@ document.addEventListener("DOMContentLoaded", function () {
       `;
     }
 
-
     const sorted =
       [...results].sort(
         function (a, b) {
 
           const aName =
-            String(
-              a.subject_name || ""
-            )
+            String(a.subject_name || "")
               .trim()
               .toLowerCase();
 
           const bName =
-            String(
-              b.subject_name || ""
-            )
+            String(b.subject_name || "")
               .trim()
               .toLowerCase();
 
           const aIndex =
-            SUBJECT_ORDER.indexOf(
-              aName
-            );
+            SUBJECT_ORDER.indexOf(aName);
 
           const bIndex =
-            SUBJECT_ORDER.indexOf(
-              bName
-            );
+            SUBJECT_ORDER.indexOf(bName);
 
-          if (
-            aIndex === -1 &&
-            bIndex === -1
-          ) {
-            return aName.localeCompare(
-              bName
-            );
+          if (aIndex === -1 && bIndex === -1) {
+            return aName.localeCompare(bName);
           }
 
-          if (aIndex === -1) {
-            return 1;
-          }
-
-          if (bIndex === -1) {
-            return -1;
-          }
+          if (aIndex === -1) return 1;
+          if (bIndex === -1) return -1;
 
           return aIndex - bIndex;
         }
       );
-
 
     const rows =
       sorted
@@ -498,14 +419,10 @@ document.addEventListener("DOMContentLoaded", function () {
           function (item, index) {
 
             const score =
-              Number(
-                item.score || 0
-              );
+              Number(item.score || 0);
 
             const maxScore =
-              Number(
-                item.max_score || 100
-              );
+              Number(item.max_score || 100);
 
             let percentage =
               item.percentage !== null &&
@@ -513,26 +430,17 @@ document.addEventListener("DOMContentLoaded", function () {
                 ? Number(item.percentage)
                 : (
                     maxScore > 0
-                      ? (
-                          score /
-                          maxScore
-                        ) * 100
+                      ? (score / maxScore) * 100
                       : 0
                   );
 
-            if (
-              Number.isNaN(
-                percentage
-              )
-            ) {
+            if (Number.isNaN(percentage)) {
               percentage = 0;
             }
 
             const grade =
               item.grade ||
-              calculateGrade(
-                percentage
-              );
+              calculateGrade(percentage);
 
             return `
 
@@ -545,8 +453,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 <td>
                   <strong>
                     ${escapeHtml(
-                      item.subject_name ||
-                      "—"
+                      item.subject_name || "—"
                     )}
                   </strong>
                 </td>
@@ -571,8 +478,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 <td>
                   ${escapeHtml(
-                    item.remarks ||
-                    "—"
+                    item.remarks || "—"
                   )}
                 </td>
 
@@ -582,7 +488,6 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         )
         .join("");
-
 
     return `
 
@@ -599,29 +504,19 @@ document.addEventListener("DOMContentLoaded", function () {
             <thead>
 
               <tr>
-
                 <th>#</th>
-
                 <th>Subject</th>
-
                 <th>Score</th>
-
                 <th>Max</th>
-
                 <th>Percentage</th>
-
                 <th>Grade</th>
-
                 <th>Remarks</th>
-
               </tr>
 
             </thead>
 
             <tbody>
-
               ${rows}
-
             </tbody>
 
           </table>
@@ -632,7 +527,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     `;
   }
-
 
   /* =======================================================
      ACADEMIC SUMMARY
@@ -645,37 +539,27 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const total =
-      Number(
-        summary.total_score || 0
-      );
+      Number(summary.total_score || 0);
 
     const max =
-      Number(
-        summary.total_max_score || 0
-      );
+      Number(summary.total_max_score || 0);
 
     const average =
-      Number(
-        summary.average || 0
-      );
+      Number(summary.average || 0);
 
     const grade =
       summary.overall_grade ||
-      calculateGrade(
-        average
-      );
+      calculateGrade(average);
 
     const finalResult =
       String(
-        summary.final_result ||
-        "FAIL"
+        summary.final_result || "FAIL"
       ).toUpperCase();
 
     const resultClass =
       finalResult === "PASS"
         ? "ok"
         : "bad";
-
 
     return `
 
@@ -693,7 +577,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         </div>
 
-
         <div class="summary-card">
 
           <span>
@@ -705,7 +588,6 @@ document.addEventListener("DOMContentLoaded", function () {
           </strong>
 
         </div>
-
 
         <div class="summary-card">
 
@@ -719,10 +601,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         </div>
 
-
-        <div
-          class="summary-card ${resultClass}"
-        >
+        <div class="summary-card ${resultClass}">
 
           <span>
             Final Result
@@ -739,9 +618,9 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-
   /* =======================================================
      CERTIFICATE DISPLAY
+     VERIFY CODE IS NOT DISPLAYED
      ======================================================= */
 
   function showCertificate(payload) {
@@ -758,18 +637,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const summary =
       payload.summary || {};
 
-
     const status =
       String(
-        certificate.status ||
-        "valid"
+        certificate.status || "valid"
       ).toLowerCase();
-
 
     const statusInfo =
       STATUS_INFO[status] ||
-      STATUS_INFO.valid;
-
+      STATUS_INFO.revoked;
 
     const certificateGrid = `
 
@@ -791,7 +666,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         </div>
 
-
         <div class="cert-item">
 
           <strong>
@@ -800,13 +674,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span>
             ${escapeHtml(
-              student.student_id ||
-              "—"
+              student.student_id || "—"
             )}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -816,13 +688,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span>
             ${escapeHtml(
-              certificate.certificate_no ||
-              "—"
+              certificate.certificate_no || "—"
             )}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -832,13 +702,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span>
             ${escapeHtml(
-              certificate.certificate_id ||
-              "—"
+              certificate.certificate_id || "—"
             )}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -848,13 +716,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span>
             ${escapeHtml(
-              certificate.course_name ||
-              "—"
+              certificate.course_name || "—"
             )}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -864,13 +730,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
           <span>
             ${escapeHtml(
-              certificate.certificate_type ||
-              "—"
+              certificate.certificate_type || "—"
             )}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -879,13 +743,10 @@ document.addEventListener("DOMContentLoaded", function () {
           </strong>
 
           <span>
-            ${formatDate(
-              certificate.issue_date
-            )}
+            ${formatDate(certificate.issue_date)}
           </span>
 
         </div>
-
 
         <div class="cert-item">
 
@@ -894,25 +755,7 @@ document.addEventListener("DOMContentLoaded", function () {
           </strong>
 
           <span>
-            ${formatDate(
-              certificate.expiry_date
-            )}
-          </span>
-
-        </div>
-
-
-        <div class="cert-item">
-
-          <strong>
-            Verify Code
-          </strong>
-
-          <span class="code">
-            ${escapeHtml(
-              certificate.verify_code ||
-              "—"
-            )}
+            ${formatDate(certificate.expiry_date)}
           </span>
 
         </div>
@@ -920,7 +763,6 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
 
     `;
-
 
     setResult(`
 
@@ -934,23 +776,17 @@ document.addEventListener("DOMContentLoaded", function () {
           ${statusInfo.title}
         </h2>
 
-        <div
-          class="badge ${statusInfo.className}"
-        >
+        <div class="badge ${statusInfo.className}">
           ${statusInfo.label}
         </div>
 
       </div>
 
-
       ${certificateGrid}
-
 
       ${renderAcademicResults(results)}
 
-
       ${renderAcademicSummary(summary)}
-
 
       <div class="footnote">
 
@@ -963,7 +799,6 @@ document.addEventListener("DOMContentLoaded", function () {
     `);
   }
 
-
   /* =======================================================
      VERIFY FUNCTION
      ======================================================= */
@@ -972,7 +807,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const normalized =
       normalizeVerifyCode(code);
-
 
     if (!normalized) {
 
@@ -1000,33 +834,17 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-
     showLoading();
 
-
     try {
-
-      console.log(
-        "Verifying certificate:",
-        normalized
-      );
-
 
       const response =
         await supabaseClient.rpc(
           "verify_certificate_with_results",
           {
-            p_verify_code:
-              normalized
+            p_verify_code: normalized
           }
         );
-
-
-      console.log(
-        "Verification response:",
-        response
-      );
-
 
       if (response.error) {
 
@@ -1036,55 +854,26 @@ document.addEventListener("DOMContentLoaded", function () {
         );
 
         showError(
-          response.error.message ||
           "Verification service error."
         );
 
         return;
       }
 
-
       const data =
         response.data;
 
-
-      if (!data) {
-
-        showNotFound(
-          normalized
-        );
-
-        return;
-      }
-
-
       if (
-        data.success === false
-      ) {
-
-        showNotFound(
-          normalized
-        );
-
-        return;
-      }
-
-
-      if (
+        !data ||
+        data.success === false ||
         !data.certificate
       ) {
 
-        showNotFound(
-          normalized
-        );
-
+        showNotFound(normalized);
         return;
       }
 
-
-      showCertificate(
-        data
-      );
+      showCertificate(data);
 
     } catch (error) {
 
@@ -1094,12 +883,10 @@ document.addEventListener("DOMContentLoaded", function () {
       );
 
       showError(
-        error.message ||
         "Unable to verify certificate."
       );
     }
   }
-
 
   /* =======================================================
      FORM SUBMIT
@@ -1118,7 +905,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   );
 
-
   /* =======================================================
      URL CODE AUTO VERIFY
      ======================================================= */
@@ -1136,9 +922,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (urlCode) {
 
       codeInput.value =
-        normalizeVerifyCode(
-          urlCode
-        );
+        normalizeVerifyCode(urlCode);
 
       verifyCertificate(
         codeInput.value
