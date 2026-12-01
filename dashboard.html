@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B1E63">
 <meta name="description" content="GAAWOW EMS Super Admin Dashboard">
 
@@ -490,6 +490,9 @@ align-items:stretch
 .results-view-btn{width:100%}
 }
 </style>
+
+<!-- MOBILE SHELL (must load after the main styles) -->
+<link rel="stylesheet" href="./mobile-shell.css">
 </head>
 
 <body>
@@ -647,7 +650,7 @@ align-items:stretch
 
 <div class="section-header">
   <h3>System Management</h3>
-  <span class="module-count">30 Core EMS Modules</span>
+  <span class="module-count">31 Core EMS Modules</span>
 </div>
 
 <div class="menu-grid">
@@ -756,121 +759,113 @@ align-items:stretch
     <h4>Certificate Generate</h4>
     <p>Generate certificates and diplomas.</p>
   </div>
-<!-- SEMINAR CERTIFICATE GENERATOR -->
-<div class="menu-card certificate-generate-card"
-     onclick="openPage('seminar-certificate.html')">
 
-  <div class="menu-icon">🏅</div>
+  <!-- 16. SEMINAR CERTIFICATE GENERATOR -->
+  <div class="menu-card certificate-generate-card" onclick="openPage('seminar-certificate.html')">
+    <div class="menu-icon">🏅</div>
+    <h4>Seminar Certificate Generator</h4>
+    <p>Create official Academic Seminar participation certificates. Enter student details, seminar title, date, venue, certificate number and signatures. Preview, save, download PNG/PDF and print.</p>
+  </div>
 
-  <h4>Seminar Certificate Generator</h4>
-
-  <p>
-    Create official Academic Seminar participation certificates.
-    Enter student details, seminar title, date, venue,
-    certificate number and signatures. Preview, save,
-    download PNG/PDF and print.
-  </p>
-
-</div>
-  <!-- 16. AUTHENTICATION LETTER GENERATE -->
+  <!-- 17. AUTHENTICATION LETTER GENERATE -->
   <div class="menu-card verify-card" onclick="openPage('authentication-letter-generate.html')">
     <div class="menu-icon">📝</div>
     <h4>Authentication Letter Generate</h4>
     <p>Create official student authentication letters (financial clearance required).</p>
   </div>
 
-  <!-- 17. AUTHENTICATION LETTERS (LIST) -->
+  <!-- 18. AUTHENTICATION LETTERS (LIST) -->
   <div class="menu-card verify-card" onclick="openPage('certificates.html?type=authentication_letter')">
     <div class="menu-icon">📜</div>
     <h4>Authentication Letters</h4>
     <p>Open, print and verify issued student authentication letters.</p>
   </div>
 
-  <!-- 18. VERIFICATION -->
+  <!-- 19. VERIFICATION -->
   <div class="menu-card verify-card" onclick="openPage('verify.html')">
     <div class="menu-icon">✅</div>
     <h4>Verify</h4>
     <p>Public certificate verification system.</p>
   </div>
 
-  <!-- 19. AUDIT LOGS -->
+  <!-- 20. AUDIT LOGS -->
   <div class="menu-card" onclick="openPage('audit-logs.html')">
     <div class="menu-icon">🔐</div>
     <h4>Audit Logs</h4>
     <p>Monitor important system activities.</p>
   </div>
 
-  <!-- 20. SUBJECTS -->
+  <!-- 21. SUBJECTS -->
   <div class="menu-card" onclick="openPage('subjects.html')">
     <div class="menu-icon">📖</div>
     <h4>Subjects</h4>
     <p>Manage academic subjects.</p>
   </div>
 
-  <!-- 21. FINANCIAL MANAGEMENT -->
+  <!-- 22. FINANCIAL MANAGEMENT -->
   <div class="menu-card financial-card" onclick="openPage('financial.html')">
     <div class="menu-icon">💰</div>
     <h4>Financial Management</h4>
     <p>Manage invoices, payments, receipts, student balances and financial records in one integrated portal.</p>
   </div>
 
-  <!-- 22. INVOICE MANAGEMENT -->
+  <!-- 23. INVOICE MANAGEMENT -->
   <div class="menu-card financial-card" onclick="openPage('invoices.html')">
     <div class="menu-icon">🧾</div>
     <h4>Invoice Management</h4>
     <p>Create, review and manage student invoices, outstanding balances and invoice records across all institutions.</p>
   </div>
 
-  <!-- 23. PAYMENTS AND RECEIPTS -->
+  <!-- 24. PAYMENTS AND RECEIPTS -->
   <div class="menu-card financial-card" onclick="openPage('payments.html')">
     <div class="menu-icon">💳</div>
     <h4>Payments &amp; Receipts</h4>
     <p>Access payment records, review transactions and manage payment receipts across all institutions.</p>
   </div>
 
-  <!-- 24. FINANCE MANAGER MANAGEMENT -->
+  <!-- 25. FINANCE MANAGER MANAGEMENT -->
   <div class="menu-card finance-manager-card" onclick="openPage('finance-manager-management.html')">
     <div class="menu-icon">👨‍💼</div>
     <h4>Finance Manager Management</h4>
     <p>Create Finance Manager accounts, assign institutions, activate or deactivate accounts and manage financial administrative access.</p>
   </div>
 
-  <!-- 25. MOBILE MONEY -->
+  <!-- 26. MOBILE MONEY -->
   <div class="menu-card" onclick="openPage('mobile-money.html')">
     <div class="menu-icon">📱</div>
     <h4>Mobile Money</h4>
     <p>Manage mobile money transactions.</p>
   </div>
 
-  <!-- 26. REPORTS -->
+  <!-- 27. REPORTS -->
   <div class="menu-card" onclick="openPage('reports.html')">
     <div class="menu-icon">📈</div>
     <h4>Reports</h4>
     <p>View system and academic reports.</p>
   </div>
 
-  <!-- 27. ATTENDANCE -->
+  <!-- 28. ATTENDANCE -->
   <div class="menu-card attendance-card" onclick="openPage('attendance.html')">
     <div class="menu-icon">📋</div>
     <h4>Attendance</h4>
     <p>Record and manage student attendance, absences, lateness and excused sessions.</p>
   </div>
 
-  <!-- 28. SETTINGS (account: profile + password) -->
+  <!-- 29. SETTINGS -->
   <div class="menu-card settings-card" onclick="openPage('settings.html')">
     <div class="menu-icon">⚙️</div>
     <h4>Settings</h4>
     <p>Manage system preferences and administrative settings.</p>
   </div>
 
-  <!-- 29. INSTITUTION SETTINGS -->
+  <!-- 30. INSTITUTION SETTINGS -->
   <div class="menu-card settings-card" onclick="openPage('institution-settings.html')">
     <div class="menu-icon">🏫</div>
     <h4>Institution Settings</h4>
     <p>Manage institution information, logo, branding colors, monthly and graduation fees, certificate templates and QR verification.</p>
   </div>
 
-  <!-- 30. NOTIFICATIONS -->
+  <!-- 31. NOTIFICATIONS -->
   <div class="menu-card notifications-card" onclick="openPage('notifications.html')">
     <div class="menu-icon">🔔</div>
     <h4>Notifications</h4>
@@ -894,8 +889,8 @@ align-items:stretch
 <!-- SUPABASE LIBRARY -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-<!-- EXISTING DASHBOARD CONTROLLER -->
-<script src="./dashboard.js?v=202"></script>
+<!-- DASHBOARD CONTROLLER -->
+<script src="./dashboard.js?v=203"></script>
 
 <!-- GAAWOW EMS PWA REGISTRATION -->
 <script>
@@ -920,6 +915,9 @@ align-items:stretch
   }
 })();
 </script>
+
+<!-- MOBILE SHELL: bottom navigation, search, skeleton loaders -->
+<script src="./mobile-shell.js"></script>
 
 </body>
 </html>
