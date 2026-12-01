@@ -1,9 +1,8 @@
-
 /* =========================================================
    GAAWOW EMS — SUPER ADMIN DASHBOARD
-   Version: 2026.11.05
+   Version: 2026.12.01
    Secure Role-Based Access
-   Academic Results & Subjects Display Fix
+   Role redirects, full-table paging, no sensitive logs
    ========================================================= */
 
 
@@ -45,12 +44,20 @@ let dashboardStarted = false;
 let dashboardAuthorized = false;
 let authRedirecting = false;
 
+const ROLE_ROUTES = {
+  school_admin: "school-dashboard.html",
+  teacher: "teacher-portal.html",
+  parent: "parent.html",
+  student: "student.html",
+  finance_manager: "finance-dashboard.html"
+};
+
 
 /* =========================================================
    3. NAVIGATION
    ========================================================= */
 
-window.openPage = function(page) {
+window.openPage = function (page) {
 
   if (!page) {
     console.error("Page destination is missing.");
@@ -96,6 +103,16 @@ function escapeHtml(value) {
 }
 
 
+function normalizeRole(role) {
+
+  return String(role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+
+}
+
+
 function showAcademicMessage(message, type = "loading") {
 
   const rowsEl =
@@ -136,6 +153,57 @@ function redirectToLogin() {
 
   window.location.replace("index.html");
 
+}
+
+
+/* Loads every row of a table in pages of 1000,
+   so counts and averages are never truncated. */
+
+async function fetchAll(table) {
+
+  const pageSize = 1000;
+  const all = [];
+  let from = 0;
+  let ordered = true;
+
+  while (true) {
+
+    let query =
+      supabaseClient
+        .from(table)
+        .select("*");
+
+    if (ordered) {
+      query = query.order("id");
+    }
+
+    const { data, error } =
+      await query.range(
+        from,
+        from + pageSize - 1
+      );
+
+    if (error) {
+
+      // The table may have no "id" column: retry without ordering.
+      if (ordered && all.length === 0) {
+        ordered = false;
+        continue;
+      }
+
+      throw error;
+    }
+
+    const rows = data || [];
+
+    all.push(...rows);
+
+    if (rows.length < pageSize) break;
+
+    from += pageSize;
+  }
+
+  return all;
 }
 
 
@@ -184,17 +252,6 @@ async function checkDashboardAccess() {
 
     const user =
       session.user;
-
-
-    console.log(
-      "CURRENT AUTH USER ID:",
-      user.id
-    );
-
-    console.log(
-      "CURRENT AUTH EMAIL:",
-      user.email
-    );
 
 
     /* -----------------------------------------
@@ -267,23 +324,31 @@ async function checkDashboardAccess() {
        ROLE CHECK
     ----------------------------------------- */
 
-    if (profile.role === "student") {
-
-      window.location.replace(
-        "student.html"
-      );
-
-      return false;
-    }
+    const role =
+      normalizeRole(profile.role);
 
 
-    if (profile.role !== "super_admin") {
+    if (role !== "super_admin") {
 
-      alert(
-        "Access denied. Super Admin privileges are required."
-      );
+      const target =
+        ROLE_ROUTES[role];
 
-      redirectToLogin();
+
+      if (target) {
+
+        window.location.replace(target);
+
+      } else {
+
+        alert(
+          "Access denied. Your account role is not recognized."
+        );
+
+        await supabaseClient.auth.signOut();
+
+        redirectToLogin();
+
+      }
 
       return false;
     }
@@ -305,11 +370,6 @@ async function checkDashboardAccess() {
           : "Welcome, GAAWOW Academy";
 
     }
-
-
-    console.log(
-      "SUPER ADMIN ACCESS APPROVED."
-    );
 
 
     dashboardAuthorized = true;
@@ -470,49 +530,25 @@ async function loadAcademicResults() {
   try {
 
     /* -----------------------------------------
-       1. LOAD ALL GRADES
+       1. LOAD ALL GRADES (paged)
     ----------------------------------------- */
 
-    const {
-      data: grades,
-      error: gradesError
-    } = await supabaseClient
-      .from("grades")
-      .select("*")
-      .limit(1000);
-
-
-    if (gradesError) {
-
-      console.error(
-        "Grades loading error:",
-        gradesError
-      );
-
-      throw gradesError;
-    }
-
-
     const results =
-      Array.isArray(grades)
-        ? grades
-        : [];
+      await fetchAll("grades");
 
 
     /* -----------------------------------------
-       2. LOAD EXAMS
+       2. LOAD EXAMS (paged)
     ----------------------------------------- */
 
-    const {
-      data: exams,
-      error: examsError
-    } = await supabaseClient
-      .from("exams")
-      .select("*")
-      .limit(1000);
+    let examList = [];
 
+    try {
 
-    if (examsError) {
+      examList =
+        await fetchAll("exams");
+
+    } catch (examsError) {
 
       console.warn(
         "Exam information unavailable:",
@@ -520,12 +556,6 @@ async function loadAcademicResults() {
       );
 
     }
-
-
-    const examList =
-      Array.isArray(exams)
-        ? exams
-        : [];
 
 
     const examMap = new Map();
@@ -547,12 +577,9 @@ async function loadAcademicResults() {
 
     /* -----------------------------------------
        3. LOAD ALL ACTIVE SUBJECTS
-       IMPORTANT:
        Subjects are loaded independently
-       from grades.
-
-       This ensures Nutrition and other
-       subjects appear even without results.
+       from grades, so subjects without
+       results still appear.
     ----------------------------------------- */
 
     const {
@@ -601,8 +628,6 @@ async function loadAcademicResults() {
 
     /* -----------------------------------------
        4. INITIALIZE SUBJECT GROUPS
-       Every active subject starts with zero
-       results and zero published results.
     ----------------------------------------- */
 
     const groups = new Map();
@@ -612,12 +637,8 @@ async function loadAcademicResults() {
 
       if (!subject.id) return;
 
-      const groupKey =
-        String(subject.id);
-
-
       groups.set(
-        groupKey,
+        String(subject.id),
         {
 
           name:
@@ -642,8 +663,6 @@ async function loadAcademicResults() {
     ----------------------------------------- */
 
     const uniqueStudents = new Set();
-
-    const uniqueSubjects = new Set();
 
 
     let passed = 0;
@@ -721,9 +740,6 @@ async function loadAcademicResults() {
               row.exam_id ??
               "unassigned"
             );
-
-
-      uniqueSubjects.add(groupKey);
 
 
       /* CREATE GROUP IF NOT ALREADY AVAILABLE */
@@ -865,7 +881,7 @@ async function loadAcademicResults() {
         passed++;
 
       } else if (
-        grade === "F"
+        ["F", "E", "FAIL", "FAILED"].includes(grade)
       ) {
 
         failed++;
@@ -877,8 +893,6 @@ async function loadAcademicResults() {
 
     /* -----------------------------------------
        7. SUBJECT COUNT
-       Count all active subjects, including
-       subjects that have no grades.
     ----------------------------------------- */
 
     const subjectCount =
@@ -968,8 +982,8 @@ async function loadAcademicResults() {
       const entries =
         Array.from(groups.entries())
           .sort((a, b) =>
-            a[1].name.localeCompare(
-              b[1].name
+            String(a[1].name).localeCompare(
+              String(b[1].name)
             )
           );
 
@@ -1063,49 +1077,6 @@ async function loadAcademicResults() {
     }
 
 
-    /* -----------------------------------------
-       11. DEBUG INFORMATION
-    ----------------------------------------- */
-
-    const nutritionFound =
-      subjectList.some(subject => {
-
-        return String(subject.name || "")
-          .trim()
-          .toLowerCase() === "nutrition";
-
-      });
-
-
-    console.log(
-      "ACADEMIC DASHBOARD SUCCESS:",
-      {
-
-        totalResults:
-          results.length,
-
-        activeSubjects:
-          subjectList.length,
-
-        displayedSubjects:
-          groups.size,
-
-        nutritionFound:
-          nutritionFound,
-
-        studentsWithResults:
-          uniqueStudents.size,
-
-        publishedResults:
-          published,
-
-        pendingResults:
-          pending
-
-      }
-    );
-
-
   } catch (error) {
 
     console.error(
@@ -1120,6 +1091,18 @@ async function loadAcademicResults() {
         "Unavailable";
 
     }
+
+
+    [
+      "academicTotalResults",
+      "academicPublishedResults",
+      "academicPendingResults",
+      "academicPassedResults",
+      "academicFailedResults",
+      "academicAverage",
+      "academicStudentsWithResults",
+      "academicSubjectCount"
+    ].forEach(id => setText(id, "!"));
 
 
     showAcademicMessage(
@@ -1207,13 +1190,7 @@ function setupLogout() {
 
 supabaseClient.auth.onAuthStateChange(
 
-  (event, session) => {
-
-    console.log(
-      "Authentication event:",
-      event
-    );
-
+  (event) => {
 
     if (
       event === "SIGNED_OUT"
@@ -1239,14 +1216,7 @@ async function startDashboard() {
   dashboardStarted = true;
 
 
-  console.log(
-    "Starting GAAWOW EMS Super Admin Dashboard..."
-  );
-
-
-  /* -----------------------------------------
-     CHECK ACCESS FIRST
-  ----------------------------------------- */
+  /* CHECK ACCESS FIRST */
 
   const allowed =
     await checkDashboardAccess();
@@ -1254,25 +1224,17 @@ async function startDashboard() {
 
   if (!allowed) {
 
-    console.warn(
-      "Dashboard access denied."
-    );
-
     return;
 
   }
 
 
-  /* -----------------------------------------
-     INITIALIZE LOGOUT
-  ----------------------------------------- */
+  /* INITIALIZE LOGOUT */
 
   setupLogout();
 
 
-  /* -----------------------------------------
-     LOAD DASHBOARD DATA
-  ----------------------------------------- */
+  /* LOAD DASHBOARD DATA */
 
   await Promise.allSettled([
 
@@ -1281,11 +1243,6 @@ async function startDashboard() {
     loadAcademicResults()
 
   ]);
-
-
-  console.log(
-    "GAAWOW EMS Dashboard initialized."
-  );
 
 }
 
