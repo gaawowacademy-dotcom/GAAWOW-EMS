@@ -1,8 +1,8 @@
 /* =========================================================
    GAAWOW EMS — SUPER ADMIN DASHBOARD
-   Version: 2026.12.01
+   Version: 2026.12.02
    Secure Role-Based Access
-   Role redirects, full-table paging, no sensitive logs
+   Reads the "results" table (published-aware)
    ========================================================= */
 
 
@@ -530,15 +530,19 @@ async function loadAcademicResults() {
   try {
 
     /* -----------------------------------------
-       1. LOAD ALL GRADES (paged)
+       1. LOAD ALL RESULTS (paged)
+       "results" holds is_published, subject_id,
+       max_score and percentage.
     ----------------------------------------- */
 
     const results =
-      await fetchAll("grades");
+      await fetchAll("results");
 
 
     /* -----------------------------------------
-       2. LOAD EXAMS (paged)
+       2. LOAD EXAMS (paged, optional)
+       Used only as a fallback for subject_id
+       and max_score when results lack them.
     ----------------------------------------- */
 
     let examList = [];
@@ -577,9 +581,8 @@ async function loadAcademicResults() {
 
     /* -----------------------------------------
        3. LOAD ALL ACTIVE SUBJECTS
-       Subjects are loaded independently
-       from grades, so subjects without
-       results still appear.
+       Loaded independently from results, so
+       subjects without results still appear.
     ----------------------------------------- */
 
     const {
@@ -694,19 +697,19 @@ async function loadAcademicResults() {
       }
 
 
-      /* EXAM */
+      /* EXAM (optional) */
 
       const exam =
         examMap.get(
           String(row.exam_id)
-        );
+        ) || null;
 
 
       /* SUBJECT */
 
       const subjectId =
-        exam?.subject_id ??
         row.subject_id ??
+        exam?.subject_id ??
         null;
 
 
@@ -820,7 +823,9 @@ async function loadAcademicResults() {
 
 
       /* -------------------------------------
-         SCORE AND AVERAGE
+         SCORE AND PERCENTAGE
+         Prefer the stored percentage; otherwise
+         compute from score / max_score.
       ------------------------------------- */
 
       const score =
@@ -828,33 +833,43 @@ async function loadAcademicResults() {
 
 
       const maxScore =
-        Number(exam?.max_score);
+        Number(row.max_score ?? exam?.max_score);
 
+
+      let percentage = null;
 
       if (
+        row.percentage !== null &&
+        row.percentage !== undefined &&
+        Number.isFinite(Number(row.percentage))
+      ) {
+
+        percentage = Number(row.percentage);
+
+      } else if (
         Number.isFinite(score) &&
         Number.isFinite(maxScore) &&
         maxScore > 0
       ) {
 
-        const percentage =
-          (score / maxScore) * 100;
+        percentage = (score / maxScore) * 100;
+
+      }
 
 
-        if (
-          percentage >= 0 &&
-          percentage <= 100
-        ) {
+      if (
+        percentage !== null &&
+        percentage >= 0 &&
+        percentage <= 100
+      ) {
 
-          percentageTotal += percentage;
+        percentageTotal += percentage;
 
-          percentageCount++;
+        percentageCount++;
 
-          group.percentages.push(
-            percentage
-          );
-
-        }
+        group.percentages.push(
+          percentage
+        );
 
       }
 
