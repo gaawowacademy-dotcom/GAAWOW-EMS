@@ -1,942 +1,399 @@
-
 /* =========================================================
-   GAAWOW EMS
-   PUBLIC CERTIFICATE VERIFICATION
-   + ACADEMIC RESULTS
-   SECURE DISPLAY VERSION
+   GAAWOW EMS — verify-mobile.js
+   Mobile bottom navigation + QR scanner for verify.html
+   Does NOT modify verify.js. Fills #codeInput and submits
+   the existing #verifyForm.
    ========================================================= */
 
-"use strict";
+(function () {
+  "use strict";
 
-document.addEventListener("DOMContentLoaded", function () {
+  var JSQR_SRC =
+    "https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js";
 
-  /* =======================================================
-     SUPABASE CONFIG
-     ======================================================= */
-
-  const SUPABASE_URL =
-    "https://mytyvqwrxnxpxnxpiicj.supabase.co";
-
-  const SUPABASE_KEY =
-    "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
-
-  if (!window.supabase) {
-    console.error("Supabase library not loaded.");
-    return;
-  }
-
-  const supabaseClient =
-    window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
-
-  /* =======================================================
-     DOM
-     ======================================================= */
-
-  const form =
-    document.getElementById("verifyForm");
-
-  const codeInput =
-    document.getElementById("codeInput");
-
-  const resultBox =
-    document.getElementById("result");
-
-  if (!form || !codeInput || !resultBox) {
-    console.error("Verify page elements are missing.");
-    return;
-  }
-
-  /* =======================================================
-     SUBJECT ORDER
-     ======================================================= */
-
-  const SUBJECT_ORDER = [
-    "first aid",
-    "anatomy & physiology",
-    "anatomy and physiology",
-    "epidemiology",
-    "epi",
-    "parasitology",
-    "pathology",
-    "nutrition",
-    "pharmacology",
-    "practice"
-  ];
-
-  /* =======================================================
-     STATUS
-     ======================================================= */
-
-  const STATUS_INFO = {
-
-    valid: {
-      label: "VALID",
-      icon: "✔",
-      className: "ok",
-      title: "Authentic Certificate"
-    },
-
-    graduated: {
-      label: "GRADUATED",
-      icon: "✔",
-      className: "ok",
-      title: "Authentic Certificate"
-    },
-
-    pending: {
-      label: "PENDING",
-      icon: "⏳",
-      className: "warn",
-      title: "Certificate Pending"
-    },
-
-    expired: {
-      label: "EXPIRED",
-      icon: "⚠",
-      className: "warn",
-      title: "Certificate Expired"
-    },
-
-    revoked: {
-      label: "REVOKED",
-      icon: "✖",
-      className: "bad",
-      title: "Certificate Revoked"
-    }
-
+  var state = {
+    stream: null,
+    timer: null,
+    detector: null,
+    found: false
   };
 
-  /* =======================================================
-     HTML ESCAPE
-     ======================================================= */
 
-  function escapeHtml(value) {
+  /* ---------- STYLES ---------- */
 
-    if (
-      value === null ||
-      value === undefined
-    ) {
-      return "";
-    }
+  function injectStyles() {
 
-    return String(value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+    var css = [
+      ".vm-nav{display:none}",
+
+      "@media(max-width:700px){",
+        "body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}",
+        ".vm-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1000;",
+          "background:#0B1E63;padding:6px 6px calc(6px + env(safe-area-inset-bottom));",
+          "box-shadow:0 -6px 20px rgba(11,30,99,.25)}",
+        ".vm-nav button{flex:1;min-height:52px;border:0;background:transparent;",
+          "color:#cbd5e1;font-size:11px;font-weight:700;display:flex;flex-direction:column;",
+          "align-items:center;justify-content:center;gap:3px;border-radius:12px;",
+          "cursor:pointer;padding:0;white-space:nowrap}",
+        ".vm-nav button span{font-size:20px;line-height:1}",
+        ".vm-nav button:active{background:rgba(255,255,255,.1)}",
+      "}",
+
+      "#vmOverlay{position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,.92);",
+        "display:flex;align-items:center;justify-content:center;padding:16px}",
+      "#vmOverlay[hidden]{display:none}",
+
+      ".vm-box{width:min(480px,100%);background:#fff;border-radius:16px;padding:16px;",
+        "text-align:center;color:#1F2937}",
+
+      ".vm-head{display:flex;justify-content:space-between;align-items:center;",
+        "margin-bottom:12px;color:#0B1E63;font-size:16px}",
+
+      ".vm-close{width:auto;min-height:auto;border:0;background:transparent;",
+        "color:#64748b;font-size:28px;line-height:1;padding:0 6px;cursor:pointer;",
+        "border-radius:0;margin:0}",
+
+      "#vmVideo{display:block;width:100%;max-height:60vh;background:#000;",
+        "border-radius:12px;object-fit:cover}",
+
+      "#vmStatus{font-size:13px;color:#475569;margin-top:12px;line-height:1.5}"
+    ].join("");
+
+    var style = document.createElement("style");
+    style.id = "vmStyles";
+    style.textContent = css;
+    document.head.appendChild(style);
   }
 
-  /* =======================================================
-     DATE
-     ======================================================= */
 
-  function formatDate(value) {
+  /* ---------- UI ---------- */
 
-    if (!value) {
-      return "—";
-    }
+  function buildUi() {
 
-    const raw =
-      String(value).trim();
+    var overlay = document.createElement("div");
+    overlay.id = "vmOverlay";
+    overlay.hidden = true;
 
-    const date =
-      new Date(raw + "T00:00:00");
+    overlay.innerHTML =
+      '<div class="vm-box" role="dialog" aria-modal="true" aria-labelledby="vmTitle">' +
+        '<div class="vm-head">' +
+          '<strong id="vmTitle">Scan Certificate QR</strong>' +
+          '<button type="button" class="vm-close" id="vmClose" aria-label="Close">×</button>' +
+        '</div>' +
+        '<video id="vmVideo" playsinline muted></video>' +
+        '<canvas id="vmCanvas" hidden></canvas>' +
+        '<p id="vmStatus"></p>' +
+      '</div>';
 
-    if (Number.isNaN(date.getTime())) {
-      return escapeHtml(raw);
-    }
+    document.body.appendChild(overlay);
 
-    return date.toLocaleDateString(
-      "en-GB",
-      {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric"
-      }
-    );
+    var nav = document.createElement("nav");
+    nav.className = "vm-nav";
+    nav.setAttribute("aria-label", "Main navigation");
+
+    nav.innerHTML =
+      '<button type="button" id="vmNavVerify"><span>✅</span>Verify</button>' +
+      '<button type="button" id="vmNavScan"><span>📷</span>Scan QR</button>' +
+      '<button type="button" id="vmNavTop"><span>⬆</span>Top</button>';
+
+    document.body.appendChild(nav);
   }
 
-  /* =======================================================
-     GRADE
-     ======================================================= */
+  function setStatus(text) {
 
-  function calculateGrade(value) {
+    var el = document.getElementById("vmStatus");
 
-    const percentage =
-      Number(value);
+    if (el) el.textContent = text;
+  }
 
-    if (Number.isNaN(percentage)) {
-      return "F";
+
+  /* ---------- SCANNER ---------- */
+
+  function loadJsQR() {
+
+    if (window.jsQR) {
+      return Promise.resolve(window.jsQR);
     }
 
-    if (percentage >= 90) return "A+";
-    if (percentage >= 80) return "A";
-    if (percentage >= 70) return "B";
-    if (percentage >= 60) return "C";
-    if (percentage >= 50) return "D";
+    return new Promise(function (resolve, reject) {
 
-    return "F";
+      var script = document.createElement("script");
+
+      script.src = JSQR_SRC;
+
+      script.onload = function () {
+        resolve(window.jsQR);
+      };
+
+      script.onerror = function () {
+        reject(new Error("jsQR failed to load"));
+      };
+
+      document.head.appendChild(script);
+    });
   }
 
-  /* =======================================================
-     VERIFY CODE NORMALIZER
-     ======================================================= */
+  function closeScanner() {
 
-  function normalizeVerifyCode(value) {
-
-    let raw =
-      String(value || "").trim();
-
-    if (!raw) {
-      return "";
+    if (state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
     }
 
-    /* Full URL */
-
-    try {
-
-      const url =
-        new URL(raw);
-
-      const code =
-        url.searchParams.get("code");
-
-      if (code) {
-        return code.trim();
-      }
-
-    } catch (_) {
-      /* Normal code */
+    if (state.stream) {
+      state.stream.getTracks().forEach(function (track) {
+        track.stop();
+      });
     }
 
-    /* verify.html?code=XXXX */
+    state.stream = null;
 
-    const lower =
-      raw.toLowerCase();
+    var video = document.getElementById("vmVideo");
 
-    const marker =
-      "code=";
-
-    const position =
-      lower.indexOf(marker);
-
-    if (position !== -1) {
-
-      raw =
-        raw.substring(
-          position + marker.length
-        );
-
-      raw =
-        raw.split("&")[0];
-
-      try {
-        raw = decodeURIComponent(raw);
-      } catch (_) {}
+    if (video) {
+      video.srcObject = null;
     }
 
-    return raw.trim();
+    var overlay = document.getElementById("vmOverlay");
+
+    if (overlay) {
+      overlay.hidden = true;
+    }
   }
 
-  /* =======================================================
-     SHOW RESULT
-     ======================================================= */
+  function onFound(rawValue) {
 
-  function setResult(html) {
+    if (state.found) return;
 
-    resultBox.innerHTML =
-      html;
+    state.found = true;
 
-    resultBox.style.display =
-      "block";
-  }
+    var value = String(rawValue || "").trim();
 
-  /* =======================================================
-     LOADING
-     ======================================================= */
+    closeScanner();
 
-  function showLoading() {
+    var input = document.getElementById("codeInput");
+    var form = document.getElementById("verifyForm");
 
-    setResult(`
-
-      <div class="panel neutral">
-
-        <div class="spinner"></div>
-
-        <h2>
-          Checking Certificate
-        </h2>
-
-        <p>
-          Please wait while GAAWOW Academy
-          verifies the certificate.
-        </p>
-
-      </div>
-
-    `);
-  }
-
-  /* =======================================================
-     ERROR
-     ======================================================= */
-
-  function showError(message) {
-
-    setResult(`
-
-      <div class="panel bad">
-
-        <div class="icon">
-          ⚠
-        </div>
-
-        <h2>
-          Verification Unavailable
-        </h2>
-
-        <p>
-          ${escapeHtml(
-            message ||
-            "Verification service error."
-          )}
-        </p>
-
-      </div>
-
-    `);
-  }
-
-  /* =======================================================
-     NOT FOUND
-     ======================================================= */
-
-  function showNotFound(code) {
-
-    setResult(`
-
-      <div class="panel bad">
-
-        <div class="icon">
-          ✖
-        </div>
-
-        <h2>
-          Certificate Not Found
-        </h2>
-
-        <p>
-          No certificate matches:
-        </p>
-
-        <p>
-          <span class="code">
-            ${escapeHtml(code)}
-          </span>
-        </p>
-
-        <p>
-          Please check the verification code
-          and try again.
-        </p>
-
-      </div>
-
-    `);
-  }
-
-  /* =======================================================
-     ACADEMIC RESULTS
-     ======================================================= */
-
-  function renderAcademicResults(results) {
-
-    if (
-      !Array.isArray(results) ||
-      results.length === 0
-    ) {
-
-      return `
-
-        <div class="academic-section">
-
-          <h3>
-            Academic Results
-          </h3>
-
-          <div class="panel neutral">
-
-            <p>
-              Academic results have not yet
-              been published.
-            </p>
-
-          </div>
-
-        </div>
-
-      `;
+    if (!input || !form || !value) {
+      state.found = false;
+      return;
     }
 
-    const sorted =
-      [...results].sort(
-        function (a, b) {
+    input.value = value;
 
-          const aName =
-            String(a.subject_name || "")
-              .trim()
-              .toLowerCase();
+    /* verify.js reads the submit event and normalizes the URL or code */
 
-          const bName =
-            String(b.subject_name || "")
-              .trim()
-              .toLowerCase();
-
-          const aIndex =
-            SUBJECT_ORDER.indexOf(aName);
-
-          const bIndex =
-            SUBJECT_ORDER.indexOf(bName);
-
-          if (aIndex === -1 && bIndex === -1) {
-            return aName.localeCompare(bName);
-          }
-
-          if (aIndex === -1) return 1;
-          if (bIndex === -1) return -1;
-
-          return aIndex - bIndex;
-        }
+    if (typeof form.requestSubmit === "function") {
+      form.requestSubmit();
+    } else {
+      form.dispatchEvent(
+        new Event("submit", { cancelable: true, bubbles: true })
       );
-
-    const rows =
-      sorted
-        .map(
-          function (item, index) {
-
-            const score =
-              Number(item.score || 0);
-
-            const maxScore =
-              Number(item.max_score || 100);
-
-            let percentage =
-              item.percentage !== null &&
-              item.percentage !== undefined
-                ? Number(item.percentage)
-                : (
-                    maxScore > 0
-                      ? (score / maxScore) * 100
-                      : 0
-                  );
-
-            if (Number.isNaN(percentage)) {
-              percentage = 0;
-            }
-
-            const grade =
-              item.grade ||
-              calculateGrade(percentage);
-
-            return `
-
-              <tr>
-
-                <td>
-                  ${index + 1}
-                </td>
-
-                <td>
-                  <strong>
-                    ${escapeHtml(
-                      item.subject_name || "—"
-                    )}
-                  </strong>
-                </td>
-
-                <td>
-                  ${escapeHtml(score)}
-                </td>
-
-                <td>
-                  ${escapeHtml(maxScore)}
-                </td>
-
-                <td>
-                  ${percentage.toFixed(2)}%
-                </td>
-
-                <td>
-                  <strong>
-                    ${escapeHtml(grade)}
-                  </strong>
-                </td>
-
-                <td>
-                  ${escapeHtml(
-                    item.remarks || "—"
-                  )}
-                </td>
-
-              </tr>
-
-            `;
-          }
-        )
-        .join("");
-
-    return `
-
-      <div class="academic-section">
-
-        <h3>
-          Academic Results
-        </h3>
-
-        <div class="academic-table-wrapper">
-
-          <table class="academic-table">
-
-            <thead>
-
-              <tr>
-                <th>#</th>
-                <th>Subject</th>
-                <th>Score</th>
-                <th>Max</th>
-                <th>Percentage</th>
-                <th>Grade</th>
-                <th>Remarks</th>
-              </tr>
-
-            </thead>
-
-            <tbody>
-              ${rows}
-            </tbody>
-
-          </table>
-
-        </div>
-
-      </div>
-
-    `;
-  }
-
-  /* =======================================================
-     ACADEMIC SUMMARY
-     ======================================================= */
-
-  function renderAcademicSummary(summary) {
-
-    if (!summary) {
-      return "";
     }
 
-    const total =
-      Number(summary.total_score || 0);
-
-    const max =
-      Number(summary.total_max_score || 0);
-
-    const average =
-      Number(summary.average || 0);
-
-    const grade =
-      summary.overall_grade ||
-      calculateGrade(average);
-
-    const finalResult =
-      String(
-        summary.final_result || "FAIL"
-      ).toUpperCase();
-
-    const resultClass =
-      finalResult === "PASS"
-        ? "ok"
-        : "bad";
-
-    return `
-
-      <div class="academic-summary">
-
-        <div class="summary-card">
-
-          <span>
-            Total Score
-          </span>
-
-          <strong>
-            ${total} / ${max}
-          </strong>
-
-        </div>
-
-        <div class="summary-card">
-
-          <span>
-            Average
-          </span>
-
-          <strong>
-            ${average.toFixed(2)}%
-          </strong>
-
-        </div>
-
-        <div class="summary-card">
-
-          <span>
-            Overall Grade
-          </span>
-
-          <strong>
-            ${escapeHtml(grade)}
-          </strong>
-
-        </div>
-
-        <div class="summary-card ${resultClass}">
-
-          <span>
-            Final Result
-          </span>
-
-          <strong>
-            ${escapeHtml(finalResult)}
-          </strong>
-
-        </div>
-
-      </div>
-
-    `;
+    state.found = false;
   }
 
-  /* =======================================================
-     CERTIFICATE DISPLAY
-     VERIFY CODE IS NOT DISPLAYED
-     ======================================================= */
+  function scheduleNext() {
 
-  function showCertificate(payload) {
+    if (!state.stream) return;
 
-    const certificate =
-      payload.certificate || {};
-
-    const student =
-      payload.student || {};
-
-    const results =
-      payload.academic_results || [];
-
-    const summary =
-      payload.summary || {};
-
-    const status =
-      String(
-        certificate.status || "valid"
-      ).toLowerCase();
-
-    const statusInfo =
-      STATUS_INFO[status] ||
-      STATUS_INFO.revoked;
-
-    const certificateGrid = `
-
-      <div class="cert-grid">
-
-        <div class="cert-item">
-
-          <strong>
-            Student
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              student.full_name ||
-              certificate.student_name ||
-              "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Student ID
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              student.student_id || "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Certificate No
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              certificate.certificate_no || "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Certificate ID
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              certificate.certificate_id || "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Course
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              certificate.course_name || "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Certificate Type
-          </strong>
-
-          <span>
-            ${escapeHtml(
-              certificate.certificate_type || "—"
-            )}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Issue Date
-          </strong>
-
-          <span>
-            ${formatDate(certificate.issue_date)}
-          </span>
-
-        </div>
-
-        <div class="cert-item">
-
-          <strong>
-            Expiry Date
-          </strong>
-
-          <span>
-            ${formatDate(certificate.expiry_date)}
-          </span>
-
-        </div>
-
-      </div>
-
-    `;
-
-    setResult(`
-
-      <div class="panel ${statusInfo.className}">
-
-        <div class="icon">
-          ${statusInfo.icon}
-        </div>
-
-        <h2>
-          ${statusInfo.title}
-        </h2>
-
-        <div class="badge ${statusInfo.className}">
-          ${statusInfo.label}
-        </div>
-
-      </div>
-
-      ${certificateGrid}
-
-      ${renderAcademicResults(results)}
-
-      ${renderAcademicSummary(summary)}
-
-      <div class="footnote">
-
-        This verification result is generated
-        directly from the GAAWOW Academy
-        Education Management System.
-
-      </div>
-
-    `);
+    state.timer = setTimeout(scanFrame, 200);
   }
 
-  /* =======================================================
-     VERIFY FUNCTION
-     ======================================================= */
+  function scanFrame() {
 
-  async function verifyCertificate(code) {
+    if (!state.stream) return;
 
-    const normalized =
-      normalizeVerifyCode(code);
+    var video = document.getElementById("vmVideo");
 
-    if (!normalized) {
+    if (!video) return;
 
-      setResult(`
+    /* Native detector (Chrome on Android) */
 
-        <div class="panel neutral">
+    if (state.detector) {
 
-          <div class="icon">
-            🔍
-          </div>
+      state.detector.detect(video)
+        .then(function (codes) {
 
-          <h2>
-            Enter a Verify Code
-          </h2>
+          if (!state.stream) return;
 
-          <p>
-            Please enter the certificate
-            verification code.
-          </p>
+          if (codes && codes.length) {
+            onFound(codes[0].rawValue);
+            return;
+          }
 
-        </div>
-
-      `);
+          scheduleNext();
+        })
+        .catch(scheduleNext);
 
       return;
     }
 
-    showLoading();
+    /* Fallback: jsQR on a canvas frame */
+
+    var canvas = document.getElementById("vmCanvas");
+
+    if (
+      window.jsQR &&
+      canvas &&
+      video.readyState >= 2 &&
+      video.videoWidth > 0
+    ) {
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      var ctx = canvas.getContext("2d", {
+        willReadFrequently: true
+      });
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      var image = ctx.getImageData(
+        0, 0, canvas.width, canvas.height
+      );
+
+      var hit = window.jsQR(
+        image.data,
+        image.width,
+        image.height,
+        { inversionAttempts: "dontInvert" }
+      );
+
+      if (hit && hit.data) {
+        onFound(hit.data);
+        return;
+      }
+    }
+
+    scheduleNext();
+  }
+
+  async function openScanner() {
+
+    var overlay = document.getElementById("vmOverlay");
+
+    overlay.hidden = false;
+
+    state.found = false;
+
+    setStatus("Kamarada waa la furayaa...");
+
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      setStatus(
+        "Browser-kan kamarada ma taageero. Geli code-ka gacanta."
+      );
+      return;
+    }
 
     try {
 
-      const response =
-        await supabaseClient.rpc(
-          "verify_certificate_with_results",
-          {
-            p_verify_code: normalized
-          }
-        );
-
-      if (response.error) {
-
-        console.error(
-          "RPC error:",
-          response.error
-        );
-
-        showError(
-          "Verification service error."
-        );
-
-        return;
-      }
-
-      const data =
-        response.data;
-
-      if (
-        !data ||
-        data.success === false ||
-        !data.certificate
-      ) {
-
-        showNotFound(normalized);
-        return;
-      }
-
-      showCertificate(data);
+      state.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
 
     } catch (error) {
 
-      console.error(
-        "Verification error:",
-        error
+      console.error("Camera error:", error);
+
+      setStatus(
+        error && error.name === "NotAllowedError"
+          ? "Ogolaansho kamarada lama siin. Ogolow camera-ga settings-ka browser-ka."
+          : "Kamarada lama furi karo. Geli code-ka gacanta."
       );
 
-      showError(
-        "Unable to verify certificate."
-      );
+      return;
     }
+
+    var video = document.getElementById("vmVideo");
+
+    video.srcObject = state.stream;
+
+    try {
+      await video.play();
+    } catch (_) {}
+
+    if ("BarcodeDetector" in window) {
+      try {
+        state.detector =
+          new BarcodeDetector({ formats: ["qr_code"] });
+      } catch (_) {
+        state.detector = null;
+      }
+    }
+
+    if (!state.detector) {
+
+      try {
+        await loadJsQR();
+      } catch (error) {
+        console.error(error);
+        closeScanner();
+        setStatus(
+          "Scanner-ka lama soo dejin. Geli code-ka gacanta."
+        );
+        return;
+      }
+    }
+
+    setStatus("QR code-ka kamarada ku hagaaji.");
+
+    scanFrame();
   }
 
-  /* =======================================================
-     FORM SUBMIT
-     ======================================================= */
 
-  form.addEventListener(
-    "submit",
-    function (event) {
+  /* ---------- INIT ---------- */
 
-      event.preventDefault();
+  function init() {
 
-      verifyCertificate(
-        codeInput.value
-      );
+    if (!document.getElementById("verifyForm")) return;
 
-    }
-  );
+    injectStyles();
+    buildUi();
 
-  /* =======================================================
-     URL CODE AUTO VERIFY
-     ======================================================= */
+    document
+      .getElementById("vmNavVerify")
+      .addEventListener("click", function () {
 
-  try {
+        window.scrollTo({ top: 0, behavior: "smooth" });
 
-    const params =
-      new URLSearchParams(
-        window.location.search
-      );
+        var input = document.getElementById("codeInput");
 
-    const urlCode =
-      params.get("code");
+        if (input) input.focus();
+      });
 
-    if (urlCode) {
+    document
+      .getElementById("vmNavScan")
+      .addEventListener("click", openScanner);
 
-      codeInput.value =
-        normalizeVerifyCode(urlCode);
+    document
+      .getElementById("vmNavTop")
+      .addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
 
-      verifyCertificate(
-        codeInput.value
-      );
+    document
+      .getElementById("vmClose")
+      .addEventListener("click", closeScanner);
 
-    }
+    /* Release the camera when the page is hidden */
 
-  } catch (error) {
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) closeScanner();
+    });
 
-    console.error(
-      "URL verification error:",
-      error
-    );
-
+    window.addEventListener("pagehide", closeScanner);
   }
 
-});
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+
+})();
