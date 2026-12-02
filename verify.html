@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
 <meta name="description"
       content="GAAWOW Academy Certificate Verification System">
 
 <meta name="robots"
       content="index,follow">
+
+<meta name="theme-color" content="#0B1E63">
 
 <title>Verify Certificate — GAAWOW Academy</title>
 
@@ -61,7 +63,7 @@ body{
   align-items:center;
 
   padding:
-    26px
+    calc(26px + env(safe-area-inset-top))
     16px
     50px;
 }
@@ -670,9 +672,9 @@ footer{
 
   body{
     padding:
-      20px
+      calc(20px + env(safe-area-inset-top))
       12px
-      40px;
+      calc(40px + env(safe-area-inset-bottom));
   }
 
   .brand{
@@ -803,20 +805,20 @@ footer{
 
 
 <!-- =======================================================
-     SUPABASE
+     SCRIPTS (order matters)
+     1. Supabase library
+     2. Main verify controller
+     3. Seminar verify
+     4. Mobile nav + QR scanner (depends on #verifyForm)
      ======================================================= -->
 
-<script
-  src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
-></script>
-
-
-<!-- =======================================================
-     VERIFY JS
-     CACHE VERSION 102
-     ======================================================= -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script src="verify.js?v=103"></script>
+
 <script src="verify-seminar.js?v=1"></script>
+
+<script src="verify-mobile.js?v=1"></script>
+
 </body>
 </html>
