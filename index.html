@@ -1,9 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0B1E63">
   <meta name="description" content="GAAWOW EMS - Education Management and Verification System">
   <meta name="mobile-web-app-capable" content="yes">
@@ -34,7 +33,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
     }
 
     .page {
@@ -153,21 +152,17 @@
       cursor: pointer;
     }
 
-    .submit-btn,
-    .install-btn {
+    .submit-btn {
       display: block;
       width: 100%;
       min-height: 49px;
+      margin-top: 5px;
       border: 0;
       border-radius: 11px;
       padding: 14px;
       font-size: 16px;
       font-weight: 800;
       cursor: pointer;
-    }
-
-    .submit-btn {
-      margin-top: 5px;
       background: linear-gradient(135deg, #0B4DA2, #0B1E63);
       color: #ffffff;
     }
@@ -176,14 +171,6 @@
       filter: brightness(1.08);
     }
 
-    .install-btn {
-      display: none;
-      margin-top: 15px;
-      background: linear-gradient(135deg, #D4AF37, #F4AF1B);
-      color: #0B1E63;
-    }
-
-    .install-btn:active,
     .submit-btn:active {
       transform: scale(0.99);
     }
@@ -223,13 +210,6 @@
       background: transparent;
     }
 
-    .security-note {
-      margin-top: 12px;
-      color: #64748b;
-      font-size: 12px;
-      line-height: 1.6;
-    }
-
     .footer {
       margin-top: 25px;
       padding-top: 18px;
@@ -241,14 +221,7 @@
     }
 
     .security {
-      margin-top: 7px;
-      color: #94a3b8;
-    }
-
-    .security.official-brand {
       margin-top: 0;
-      padding-top: 0;
-      border-top: none;
       color: #64748b;
       line-height: 1.8;
       text-align: center;
@@ -310,12 +283,6 @@
       font-size: 9px;
       line-height: 1.6;
       letter-spacing: 0.3px;
-    }
-
-    .login-switch,
-    #teacherLoginSection,
-    #teacherTab {
-      display: none !important;
     }
 
     [hidden] {
@@ -440,14 +407,6 @@
           </button>
         </form>
       </section>
-
-      <button
-        id="installButton"
-        class="install-btn"
-        type="button"
-      >
-        INSTALL GAAWOW EMS
-      </button>
 
       <div
         id="message"
@@ -604,17 +563,13 @@
   <!-- EXISTING LOGIN APPLICATION -->
   <script src="./app.js"></script>
 
-  <!-- GAAWOW EMS PWA INSTALLATION AND UPDATE MANAGER -->
+  <!-- GAAWOW EMS UPDATE MANAGER (service worker updates only) -->
   <script>
     (function () {
       "use strict";
 
-      var deferredPrompt = null;
       var registration = null;
       var refreshing = false;
-
-      var installButton =
-        document.getElementById("installButton");
 
       var messageBox =
         document.getElementById("message");
@@ -625,84 +580,6 @@
         messageBox.textContent = text;
         messageBox.className = type || "info";
       }
-
-      // INSTALL PROMPT
-      window.addEventListener(
-        "beforeinstallprompt",
-        function (event) {
-          event.preventDefault();
-
-          deferredPrompt = event;
-
-          if (installButton) {
-            installButton.style.display = "block";
-          }
-
-          console.log(
-            "GAAWOW EMS installation is available."
-          );
-        }
-      );
-
-      // INSTALL BUTTON
-      if (installButton) {
-        installButton.addEventListener(
-          "click",
-          async function () {
-            if (!deferredPrompt) {
-              showMessage(
-                "Install prompt is not currently available. Open Chrome menu and select Add to Home screen.",
-                "info"
-              );
-              return;
-            }
-
-            deferredPrompt.prompt();
-
-            var choice =
-              await deferredPrompt.userChoice;
-
-            console.log(
-              "Installation result:",
-              choice.outcome
-            );
-
-            if (choice.outcome === "accepted") {
-              showMessage(
-                "GAAWOW EMS installation accepted.",
-                "success"
-              );
-            } else {
-              showMessage(
-                "Installation was cancelled.",
-                "info"
-              );
-            }
-
-            deferredPrompt = null;
-            installButton.style.display = "none";
-          }
-        );
-      }
-
-      // INSTALL SUCCESS
-      window.addEventListener(
-        "appinstalled",
-        function () {
-          if (installButton) {
-            installButton.style.display = "none";
-          }
-
-          showMessage(
-            "GAAWOW EMS has been installed successfully!",
-            "success"
-          );
-
-          console.log(
-            "GAAWOW EMS installed successfully."
-          );
-        }
-      );
 
       // UPDATE NOTICE
       function createUpdateNotice() {
@@ -892,17 +769,11 @@
         );
       }
 
-      // INSTALLED APP CHECK
-      if (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.navigator.standalone === true
-      ) {
-        console.log(
-          "GAAWOW EMS is running as an installed app."
-        );
-      }
-
     })();
   </script>
+
+  <!-- INSTALL BANNER (Android, iPhone and other browsers) -->
+  <script src="./install-prompt.js?v=1"></script>
+
 </body>
 </html>
