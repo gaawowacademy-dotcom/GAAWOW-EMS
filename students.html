@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B1E63">
 <link rel="manifest" href="./manifest.json">
 <title>GAAWOW EMS | Students</title>
@@ -12,11 +12,11 @@
 body{font-family:Arial,Helvetica,sans-serif;background:#f5f7fa;color:#1f2937}
 button,input,select,textarea{font:inherit}
 .header{background:linear-gradient(135deg,#0B1E63,#0B4DA2);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:50;box-shadow:0 4px 15px #0002}
-.brand{display:flex;align-items:center;gap:12px}
-.brand img{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:11px;padding:4px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:11px;padding:4px;flex:none}
 .brand h1{font-size:19px}
 .brand p{font-size:11px;color:#E8A317;margin-top:3px}
-.badge{background:#D4AF37;color:#0B1E63;padding:7px 12px;border-radius:20px;font-size:11px;font-weight:800}
+.badge{background:#D4AF37;color:#0B1E63;padding:7px 12px;border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap}
 .container{max-width:1450px;margin:auto;padding:22px 18px 50px}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
 .topbar h2{color:#0B1E63;font-size:24px}
@@ -37,7 +37,7 @@ button,input,select,textarea{font:inherit}
 .panel{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px #0000000d}
 .panel h3{color:#0B1E63;margin-bottom:15px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
-.field{display:flex;flex-direction:column;gap:6px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field label{font-size:12px;font-weight:700;color:#374151}
 .field input,.field select,.field textarea{width:100%;border:1px solid #d1d5db;border-radius:9px;padding:10px 11px;background:#fff;outline:none}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 3px #0b4da21a}
@@ -98,15 +98,93 @@ button,input,select,textarea{font:inherit}
 .profile-item strong{display:block;color:#64748b;font-size:10px;text-transform:uppercase;margin-bottom:4px}
 .profile-item span{font-size:13px;overflow-wrap:anywhere}
 .footer{text-align:center;color:#64748b;font-size:11px;padding:15px}
-@media(max-width:950px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:650px){
-.header{padding:12px 14px}.brand img{width:42px;height:42px}
-.brand h1{font-size:16px}.container{padding:16px 12px 35px}
-.topbar{align-items:flex-start;flex-direction:column}
-.stats{grid-template-columns:1fr 1fr;gap:9px}.stat{padding:13px}
-.stat strong{font-size:21px}.grid{grid-template-columns:1fr}
-.span-2,.span-4{grid-column:auto}.panel{padding:15px}
-.filters{grid-template-columns:1fr 1fr}.profile-grid{grid-template-columns:1fr}
+
+/* Bottom navigation: phones only */
+.mnav{display:none}
+
+@media(max-width:950px){
+ .stats{grid-template-columns:repeat(2,1fr)}
+ .grid{grid-template-columns:repeat(2,1fr)}
+}
+
+@media(max-width:700px){
+ body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+ .header{padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
+ .brand img{width:42px;height:42px}
+ .brand h1{font-size:16px}
+ .brand p{font-size:10px}
+ .badge{display:none}
+ .container{padding:16px 12px 30px}
+ .topbar{align-items:stretch;flex-direction:column}
+ .topbar h2{font-size:21px}
+ .toolbar{width:100%}
+ .toolbar .btn{flex:1;min-height:46px}
+ .stats{grid-template-columns:1fr 1fr;gap:9px}
+ .stat{padding:13px}
+ .stat strong{font-size:21px}
+ .grid{grid-template-columns:1fr}
+ .span-2,.span-4{grid-column:auto}
+ .panel{padding:15px}
+ .form-actions .btn{flex:1;min-height:46px}
+ .filters{grid-template-columns:1fr 1fr}
+ .filters select,.filters input{min-height:46px;font-size:16px}
+ .profile-grid{grid-template-columns:1fr}
+
+ /* Table becomes a stack of cards */
+ .students-table-scroll{overflow:visible}
+ .students-table{min-width:0;display:block;width:100%}
+ .students-table thead{display:none}
+ .students-table tbody{display:block;width:100%}
+ .students-table tbody tr{
+   display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;
+   background:#fff;border:1px solid #e5e7eb;border-radius:14px;
+   padding:14px;margin-bottom:12px;box-shadow:0 4px 14px #0000000d
+ }
+ .students-table td{
+   display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+   border:0;padding:0;white-space:normal;font-size:13px;min-width:0;overflow-wrap:anywhere
+ }
+ .students-table td::before{
+   font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px
+ }
+ .students-table td:nth-child(1)::before{content:"Photo"}
+ .students-table td:nth-child(2)::before{content:"Student ID"}
+ .students-table td:nth-child(3)::before{content:"Name"}
+ .students-table td:nth-child(4)::before{content:"Institution"}
+ .students-table td:nth-child(5)::before{content:"Course"}
+ .students-table td:nth-child(6)::before{content:"Class"}
+ .students-table td:nth-child(7)::before{content:"Gender"}
+ .students-table td:nth-child(8)::before{content:"Phone"}
+ .students-table td:nth-child(9)::before{content:"Email"}
+ .students-table td:nth-child(10)::before{content:"Status"}
+ .students-table td:nth-child(11)::before{content:"Admission"}
+ .students-table td:nth-child(12)::before{content:"Account"}
+ .students-table td:nth-child(13)::before{content:"Actions"}
+ .students-table td:nth-child(1),
+ .students-table td:nth-child(3),
+ .students-table td:nth-child(13){grid-column:1/-1}
+ .students-table td.empty{display:block;grid-column:1/-1;text-align:center}
+ .students-table td.empty::before{content:none}
+ .actions,.action-buttons{min-width:0;width:100%}
+ .btn-small{min-height:36px;padding:8px 11px;font-size:12px}
+
+ .modal{padding:10px}
+ .modal-card{padding:18px}
+
+ /* Bottom navigation */
+ .mnav{
+   display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;
+   background:#0B1E63;padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+   box-shadow:0 -6px 20px #0B1E6340
+ }
+ .mnav button{
+   flex:1;min-height:52px;border:0;background:transparent;color:#cbd5e1;
+   font-size:11px;font-weight:700;display:flex;flex-direction:column;
+   align-items:center;justify-content:center;gap:3px;border-radius:12px;cursor:pointer;padding:0
+ }
+ .mnav button span{font-size:19px;line-height:1}
+ .mnav button.active{color:#D4AF37}
+ .mnav button:active{background:rgba(255,255,255,.1)}
 }
 </style>
 </head>
@@ -211,8 +289,45 @@ button,input,select,textarea{font:inherit}
  </div>
 </div>
 
+<!-- Bottom navigation (phones only, built here so it works without other files) -->
+<script>
+(function () {
+ "use strict";
+ var nav = document.createElement("nav");
+ nav.className = "mnav";
+ nav.setAttribute("aria-label", "Main navigation");
+
+ var items = [
+  { icon: "🏠", label: "Dashboard", run: function () { window.location.href = "dashboard.html"; } },
+  { icon: "👨‍🎓", label: "Students", run: function () {
+      var t = document.getElementById("studentsTableBody");
+      if (t) t.closest("section").scrollIntoView({ behavior: "smooth" });
+  } },
+  { icon: "↻", label: "Refresh", run: function () {
+      var b = document.getElementById("refreshStudentsButton");
+      if (b) b.click();
+  } },
+  { icon: "⬆", label: "Top", run: function () { window.scrollTo({ top: 0, behavior: "smooth" }); } }
+ ];
+
+ items.forEach(function (it, i) {
+  var b = document.createElement("button");
+  b.type = "button";
+  if (i === 1) b.className = "active";
+  var s = document.createElement("span");
+  s.textContent = it.icon;
+  b.appendChild(s);
+  b.appendChild(document.createTextNode(it.label));
+  b.addEventListener("click", it.run);
+  nav.appendChild(b);
+ });
+
+ document.body.appendChild(nav);
+})();
+</script>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./students.js?v=14"></script>
+<script src="./students.js?v=15"></script>
 <script>
 (function(){
  if("serviceWorker" in navigator){
