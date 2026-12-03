@@ -1,143 +1,145 @@
-
 /* =========================================================
-   GAAWOW EMS - MOBILE QR VERIFICATION CONNECTOR
-   File: verify-mobile.js
-   Connects QR Scanner to verify.js
+   GAAWOW EMS — verify-mobile.js
+   Mobile bottom navigation + QR scanner for verify.html
+   Fills #codeInput and submits #verifyForm (verify.js handles it)
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const JSQR_SRC =
+  var JSQR_SRC =
     "https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js";
 
-  const state = {
+  var state = {
     stream: null,
     timer: null,
     detector: null,
-    found: false,
-    scanning: false
+    scanning: false,
+    found: false
   };
+
+
+  /* ---------- STYLES ---------- */
 
   function injectStyles() {
     if (document.getElementById("vmStyles")) return;
 
-    const css = `
-      .vm-nav{display:none}
-      @media(max-width:700px){
-        body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-        .vm-nav{
-          display:flex;position:fixed;left:0;right:0;bottom:0;
-          z-index:1000;background:#0B1E63;padding:6px 6px
-          calc(6px + env(safe-area-inset-bottom));
-          box-shadow:0 -6px 20px rgba(11,30,99,.25)
-        }
-        .vm-nav button{
-          flex:1;min-height:52px;border:0;background:transparent;
-          color:#cbd5e1;font-size:11px;font-weight:700;
-          display:flex;flex-direction:column;align-items:center;
-          justify-content:center;gap:3px;cursor:pointer;
-          border-radius:12px;padding:0
-        }
-        .vm-nav button span{font-size:20px;line-height:1}
-      }
-      #vmOverlay{
-        position:fixed;inset:0;z-index:2000;
-        background:rgba(2,6,23,.92);display:flex;
-        align-items:center;justify-content:center;padding:16px
-      }
-      #vmOverlay[hidden]{display:none}
-      .vm-box{
-        width:min(480px,100%);background:white;
-        border-radius:16px;padding:16px;text-align:center;
-        color:#1F2937
-      }
-      .vm-head{
-        display:flex;justify-content:space-between;
-        align-items:center;margin-bottom:12px;color:#0B1E63
-      }
-      .vm-close{
-        border:0;background:transparent;color:#64748b;
-        font-size:28px;cursor:pointer
-      }
-      #vmVideo{
-        width:100%;max-height:60vh;background:#000;
-        border-radius:12px;object-fit:cover
-      }
-      #vmStatus{font-size:13px;color:#475569;margin-top:12px}
-    `;
+    var css = [
+      ".vm-nav{display:none}",
+      "@media(max-width:700px){",
+        "body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}",
+        ".vm-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:1000;",
+          "background:#0B1E63;padding:6px 6px calc(6px + env(safe-area-inset-bottom));",
+          "box-shadow:0 -6px 20px rgba(11,30,99,.25)}",
+        ".vm-nav button{flex:1;min-height:52px;border:0;background:transparent;",
+          "color:#cbd5e1;font-size:11px;font-weight:700;display:flex;flex-direction:column;",
+          "align-items:center;justify-content:center;gap:3px;border-radius:12px;",
+          "cursor:pointer;padding:0;white-space:nowrap}",
+        ".vm-nav button span{font-size:20px;line-height:1}",
+        ".vm-nav button:active{background:rgba(255,255,255,.1)}",
+      "}",
+      "#vmOverlay{position:fixed;inset:0;z-index:2000;background:rgba(2,6,23,.92);",
+        "display:flex;align-items:center;justify-content:center;padding:16px}",
+      "#vmOverlay[hidden]{display:none}",
+      ".vm-box{width:min(480px,100%);background:#fff;border-radius:16px;padding:16px;",
+        "text-align:center;color:#1F2937}",
+      ".vm-head{display:flex;justify-content:space-between;align-items:center;",
+        "margin-bottom:12px;color:#0B1E63;font-size:16px}",
+      ".vm-close{width:auto;min-height:auto;border:0;background:transparent;",
+        "color:#64748b;font-size:28px;line-height:1;padding:0 6px;cursor:pointer;",
+        "border-radius:0;margin:0}",
+      "#vmVideo{display:block;width:100%;max-height:60vh;background:#000;",
+        "border-radius:12px;object-fit:cover}",
+      "#vmStatus{font-size:13px;color:#475569;margin-top:12px;line-height:1.5}"
+    ].join("");
 
-    const style = document.createElement("style");
+    var style = document.createElement("style");
     style.id = "vmStyles";
     style.textContent = css;
     document.head.appendChild(style);
   }
 
+
+  /* ---------- UI ---------- */
+
   function buildUi() {
     if (document.getElementById("vmOverlay")) return;
 
-    const overlay = document.createElement("div");
+    var overlay = document.createElement("div");
     overlay.id = "vmOverlay";
     overlay.hidden = true;
 
-    overlay.innerHTML = `
-      <div class="vm-box" role="dialog" aria-modal="true">
-        <div class="vm-head">
-          <strong>GAAWOW EMS | Scan Certificate QR</strong>
-          <button type="button" class="vm-close" id="vmClose">×</button>
-        </div>
-        <video id="vmVideo" playsinline muted></video>
-        <canvas id="vmCanvas" hidden></canvas>
-        <p id="vmStatus">QR Scanner</p>
-      </div>
-    `;
+    overlay.innerHTML =
+      '<div class="vm-box" role="dialog" aria-modal="true" aria-labelledby="vmTitle">' +
+        '<div class="vm-head">' +
+          '<strong id="vmTitle">Scan Certificate QR</strong>' +
+          '<button type="button" class="vm-close" id="vmClose" aria-label="Close">×</button>' +
+        '</div>' +
+        '<video id="vmVideo" playsinline muted></video>' +
+        '<canvas id="vmCanvas" hidden></canvas>' +
+        '<p id="vmStatus"></p>' +
+      '</div>';
 
     document.body.appendChild(overlay);
 
-    const nav = document.createElement("nav");
+    var nav = document.createElement("nav");
     nav.className = "vm-nav";
-    nav.innerHTML = `
-      <button type="button" id="vmNavVerify"><span>✅</span>Verify</button>
-      <button type="button" id="vmNavScan"><span>📷</span>Scan QR</button>
-      <button type="button" id="vmNavTop"><span>⬆</span>Top</button>
-    `;
+    nav.setAttribute("aria-label", "Main navigation");
+
+    nav.innerHTML =
+      '<button type="button" id="vmNavVerify"><span>✅</span>Verify</button>' +
+      '<button type="button" id="vmNavScan"><span>📷</span>Scan QR</button>' +
+      '<button type="button" id="vmNavTop"><span>⬆</span>Top</button>';
 
     document.body.appendChild(nav);
   }
 
-  function setStatus(message) {
-    const el = document.getElementById("vmStatus");
-    if (el) el.textContent = message;
+  function setStatus(text) {
+    var el = document.getElementById("vmStatus");
+    if (el) el.textContent = text;
   }
 
-  function extractCode(raw) {
-    const value = String(raw || "").trim();
 
-    try {
-      if (/^https?:\/\//i.test(value)) {
-        const url = new URL(value);
+  /* ---------- CODE EXTRACTION ----------
+     Accepts:
+       - plain code:            GAW-2026-XXXXXXXX  or  1HHDXG6V
+       - URL with ?code=        https://.../verify.html?code=...
+       - URL with ?verify_code= https://.../verify.html?verify_code=...
+       - URL with ?s=           https://.../verify.html?s=1HHDXG6V (seminar)
+  ----------------------------------------- */
+
+  function extractCode(raw) {
+    var value = String(raw || "").trim();
+
+    if (/^https?:\/\//i.test(value)) {
+      try {
+        var url = new URL(value);
         return (
           url.searchParams.get("code") ||
           url.searchParams.get("verify_code") ||
+          url.searchParams.get("s") ||
           ""
         ).trim();
+      } catch (_) {
+        return "";
       }
-    } catch (error) {
-      console.warn("QR URL parsing error:", error);
     }
 
     return value;
   }
 
-  function submitToVerifyJs(rawValue) {
+
+  /* ---------- SUBMIT TO verify.js ---------- */
+
+  function submitCode(rawValue) {
     if (state.found) return;
 
-    const code = extractCode(rawValue);
-    const input = document.getElementById("codeInput");
-    const form = document.getElementById("verifyForm");
+    var code = extractCode(rawValue);
+    var input = document.getElementById("codeInput");
+    var form = document.getElementById("verifyForm");
 
-    if (!code || !input || !form) {
-      setStatus("QR code sax ah lama helin.");
+    if (!code) {
+      setStatus("QR-kan ma leh code sax ah. Isku day QR kale ama geli code-ka gacanta.");
       return;
     }
 
@@ -145,33 +147,29 @@
     closeScanner();
 
     input.value = code;
+    setStatus("");
 
-    setStatus("QR Code waa la helay. Shahaadada waa la hubinayaa...");
-
-    // This triggers the submit listener installed by verify.js.
-    // No direct Supabase request is made from this file.
     if (typeof form.requestSubmit === "function") {
       form.requestSubmit();
     } else {
-      form.dispatchEvent(
-        new Event("submit", { bubbles: true, cancelable: true })
-      );
+      form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
     }
 
-    setTimeout(function () {
-      state.found = false;
-    }, 1000);
+    setTimeout(function () { state.found = false; }, 1000);
   }
+
+
+  /* ---------- SCANNER ENGINE ---------- */
 
   function loadJsQR() {
     if (window.jsQR) return Promise.resolve();
 
     return new Promise(function (resolve, reject) {
-      const script = document.createElement("script");
+      var script = document.createElement("script");
       script.src = JSQR_SRC;
-      script.onload = resolve;
+      script.onload = function () { resolve(); };
       script.onerror = function () {
-        reject(new Error("QR library failed to load"));
+        reject(new Error("jsQR-ka lama soo dejin. Hubi internetka."));
       };
       document.head.appendChild(script);
     });
@@ -186,16 +184,14 @@
     }
 
     if (state.stream) {
-      state.stream.getTracks().forEach(function (track) {
-        track.stop();
-      });
+      state.stream.getTracks().forEach(function (t) { t.stop(); });
       state.stream = null;
     }
 
-    const video = document.getElementById("vmVideo");
+    var video = document.getElementById("vmVideo");
     if (video) video.srcObject = null;
 
-    const overlay = document.getElementById("vmOverlay");
+    var overlay = document.getElementById("vmOverlay");
     if (overlay) overlay.hidden = true;
   }
 
@@ -207,54 +203,41 @@
   function scanFrame() {
     if (!state.scanning || !state.stream) return;
 
-    const video = document.getElementById("vmVideo");
+    var video = document.getElementById("vmVideo");
     if (!video) return;
 
+    /* Native detector (Chrome / Samsung Internet on Android) */
     if (state.detector) {
       state.detector.detect(video)
         .then(function (codes) {
           if (!state.scanning) return;
-
           if (codes && codes.length) {
-            submitToVerifyJs(codes[0].rawValue);
+            submitCode(codes[0].rawValue);
           } else {
             scheduleNext();
           }
         })
         .catch(scheduleNext);
-
       return;
     }
 
-    const canvas = document.getElementById("vmCanvas");
+    /* Fallback: jsQR on a canvas frame */
+    var canvas = document.getElementById("vmCanvas");
 
-    if (
-      window.jsQR &&
-      canvas &&
-      video.readyState >= 2 &&
-      video.videoWidth > 0
-    ) {
+    if (window.jsQR && canvas && video.readyState >= 2 && video.videoWidth > 0) {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
 
-      const ctx = canvas.getContext("2d", {
-        willReadFrequently: true
-      });
-
+      var ctx = canvas.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      const frame = ctx.getImageData(
-        0, 0, canvas.width, canvas.height
-      );
+      var frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      var hit = window.jsQR(frame.data, frame.width, frame.height, {
+        inversionAttempts: "dontInvert"
+      });
 
-      const result = window.jsQR(
-        frame.data,
-        frame.width,
-        frame.height
-      );
-
-      if (result && result.data) {
-        submitToVerifyJs(result.data);
+      if (hit && hit.data) {
+        submitCode(hit.data);
         return;
       }
     }
@@ -262,59 +245,83 @@
     scheduleNext();
   }
 
+  function cameraErrorMessage(error) {
+    var name = error && error.name;
+
+    if (!window.isSecureContext) {
+      return "Kamarada waxay u baahan tahay HTTPS. Fur bogga https:// cinwaanka.";
+    }
+    if (name === "NotAllowedError" || name === "SecurityError") {
+      return "Ogolaansho kamarada lama siin. Settings → Site settings → Camera → Allow.";
+    }
+    if (name === "NotFoundError" || name === "OverconstrainedError") {
+      return "Kamarada dambe lama helin. Geli code-ka gacanta.";
+    }
+    if (name === "NotReadableError") {
+      return "Kamarada waxaa isticmaalaya app kale. Xidh app-ka kale, kadibna isku day mar kale.";
+    }
+    return "Kamarada lama furi karo. Geli code-ka gacanta.";
+  }
+
   async function openScanner() {
-    const overlay = document.getElementById("vmOverlay");
+    var overlay = document.getElementById("vmOverlay");
     overlay.hidden = false;
+    state.found = false;
 
     setStatus("Kamarada waa la furayaa...");
 
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-      setStatus("Browser-ku ma taageero camera. Geli code-ka gacanta.");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus("Browser-kan kamarada ma taageero. Geli code-ka gacanta.");
       return;
     }
 
     try {
       state.stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" }
-        },
+        video: { facingMode: { ideal: "environment" } },
         audio: false
       });
-
-      const video = document.getElementById("vmVideo");
-      video.srcObject = state.stream;
-      await video.play();
-
-      state.detector = null;
-
-      if ("BarcodeDetector" in window) {
-        try {
-          state.detector = new BarcodeDetector({
-            formats: ["qr_code"]
-          });
-        } catch (_) {}
-      }
-
-      if (!state.detector) {
-        await loadJsQR();
-      }
-
-      state.scanning = true;
-      setStatus("QR Code-ka kamarada ku hagaaji.");
-      scanFrame();
-
     } catch (error) {
-      console.error("GAAWOW camera error:", error);
+      console.error("Camera error:", error);
       closeScanner();
-
-      setStatus(
-        error.name === "NotAllowedError"
-          ? "Camera permission waa la diiday. Oggolow camera-ga browser-ka."
-          : "Camera lama furi karo. Hubi HTTPS iyo camera permission."
-      );
+      setStatus(cameraErrorMessage(error));
+      return;
     }
+
+    var video = document.getElementById("vmVideo");
+    video.srcObject = state.stream;
+
+    try {
+      await video.play();
+    } catch (_) {}
+
+    state.detector = null;
+
+    if ("BarcodeDetector" in window) {
+      try {
+        state.detector = new BarcodeDetector({ formats: ["qr_code"] });
+      } catch (_) {
+        state.detector = null;
+      }
+    }
+
+    if (!state.detector) {
+      try {
+        await loadJsQR();
+      } catch (error) {
+        console.error(error);
+        closeScanner();
+        setStatus("Scanner-ka lama soo dejin. Hubi internetka, ama geli code-ka gacanta.");
+        return;
+      }
+    }
+
+    state.scanning = true;
+    setStatus("QR code-ka kamarada ku hagaaji.");
+    scanFrame();
   }
+
+
+  /* ---------- INIT ---------- */
 
   function init() {
     if (!document.getElementById("verifyForm")) return;
@@ -322,30 +329,25 @@
     injectStyles();
     buildUi();
 
-    document.getElementById("vmNavVerify")
-      .addEventListener("click", function () {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        document.getElementById("codeInput").focus();
-      });
+    document.getElementById("vmNavVerify").addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      var input = document.getElementById("codeInput");
+      if (input) input.focus();
+    });
 
-    document.getElementById("vmNavScan")
-      .addEventListener("click", openScanner);
+    document.getElementById("vmNavScan").addEventListener("click", openScanner);
 
-    document.getElementById("vmNavTop")
-      .addEventListener("click", function () {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
+    document.getElementById("vmNavTop").addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 
-    document.getElementById("vmClose")
-      .addEventListener("click", closeScanner);
+    document.getElementById("vmClose").addEventListener("click", closeScanner);
 
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) closeScanner();
     });
 
     window.addEventListener("pagehide", closeScanner);
-
-    console.log("GAAWOW EMS QR Scanner connected to verify.js");
   }
 
   if (document.readyState === "loading") {
@@ -353,4 +355,5 @@
   } else {
     init();
   }
+
 })();
