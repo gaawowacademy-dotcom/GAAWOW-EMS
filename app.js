@@ -1,23 +1,17 @@
-
-"use strict";
-
 /* =========================================================
-   GAAWOW EMS — SECURE LOGIN V10
-   Single System Login
-   Supabase Auth + profiles.role
-   Supports all six system roles
+   GAAWOW EMS — app.js (Secure Login)
+   Supabase Auth + profiles.role routing
+   Works with index.html (ids: loginForm, email, password,
+   loginButton, message). Password show/hide is handled in
+   index.html, not here.
    ========================================================= */
 
 (() => {
-  const SUPABASE_URL =
-    "https://mytyvqwrxnxpxnxpiicj.supabase.co";
+  "use strict";
 
-  const SUPABASE_KEY =
-    "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
+  const SUPABASE_URL = "https://mytyvqwrxnxpxnxpiicj.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
 
-  const CLIENT_KEY = "gaawowEMSLoginClient";
-
-  // ROLE-BASED DASHBOARD ROUTING
   const ROLE_ROUTES = Object.freeze({
     super_admin: "dashboard.html",
     school_admin: "school-dashboard.html",
@@ -27,93 +21,50 @@
     finance_manager: "finance-dashboard.html"
   });
 
-  let supabaseClient = null;
-  let isSubmitting = false;
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  function byId(...ids) {
-    for (const id of ids) {
-      const element = document.getElementById(id);
-      if (element) return element;
+  let client = null;
+  let busy = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function getClient() {
+    if (client) return client;
+
+    if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      throw new Error("Supabase library lama soo dejin. Refresh samee.");
     }
-    return null;
-  }
 
-  function showMessage(message, type = "error") {
-    let box = byId(
-      "login-message",
-      "loginMessage",
-      "error-message",
-      "errorMessage",
-      "message"
-    );
-
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "login-message";
-      box.setAttribute("role", "alert");
-      box.setAttribute("aria-live", "polite");
-
-      const form = byId("login-form", "loginForm");
-
-      if (form && form.parentNode) {
-        form.parentNode.insertBefore(box, form);
-      } else {
-        document.body.prepend(box);
+    client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
       }
-    }
+    });
 
-    box.textContent = message;
-    box.style.display = "block";
-    box.style.padding = "12px";
-    box.style.margin = "12px 0";
-    box.style.borderRadius = "8px";
-    box.style.fontSize = "14px";
-    box.style.lineHeight = "1.5";
-    box.style.color =
-      type === "success" ? "#155724" : "#842029";
-    box.style.background =
-      type === "success" ? "#d4edda" : "#f8d7da";
-    box.style.border =
-      type === "success"
-        ? "1px solid #c3e6cb"
-        : "1px solid #f5c2c7";
+    return client;
   }
 
-  function clearMessage() {
-    const box = byId(
-      "login-message",
-      "loginMessage",
-      "error-message",
-      "errorMessage",
-      "message"
-    );
-
-    if (box) {
-      box.textContent = "";
-      box.style.display = "none";
-    }
+  /* type: "error" | "success" | "info" — matches #message classes in index.html */
+  function showMessage(text, type) {
+    const box = $("message");
+    if (!box) return;
+    box.textContent = text;
+    box.className = type || "info";
   }
 
-  function setLoading(loading) {
-    const button = byId(
-      "login-button",
-      "loginButton",
-      "submit-login",
-      "submitLogin",
-      "login-btn"
-    );
+  function setLoading(on) {
+    const btn = $("loginButton");
+    if (!btn) return;
 
-    if (!button) return;
-
-    if (!button.dataset.originalText) {
-      button.dataset.originalText =
-        button.textContent.trim() || "Login";
+    if (!btn.dataset.label) {
+      btn.dataset.label = btn.textContent.trim() || "LOGIN";
     }
 
-    button.disabled = loading;
-    button.textContent = loading
-      ? "Checking credentials..."
-      : button.dataset.originalText;
+    btn.disabled = on;
+    btn.textContent = on ? "CHECKING..." : btn.dataset.label;
+    btn.setAttribute("aria-busy", String(on));
   }
 
   function normalizeRole(role) {
@@ -123,357 +74,146 @@
       .replace(/[\s-]+/g, "_");
   }
 
-  function getClient() {
-    if (supabaseClient) return supabaseClient;
-
-    if (
-      !window.supabase ||
-      typeof window.supabase.createClient !== "function"
-    ) {
-      throw new Error(
-        "Supabase library lama soo dejin. Hubi index.html."
-      );
-    }
-
-    if (
-      typeof SUPABASE_URL !== "string" ||
-      !SUPABASE_URL.startsWith("https://") ||
-      !SUPABASE_KEY
-    ) {
-      throw new Error(
-        "Supabase configuration sax ma aha."
-      );
-    }
-
-    supabaseClient = window.supabase.createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY,
-      {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true
-        }
-      }
-    );
-
-    window[CLIENT_KEY] = supabaseClient;
-
-    return supabaseClient;
-  }
-
-  async function getAuthorizedProfile(userId) {
-    const client = getClient();
-
-    const { data, error } = await client
+  /* Returns { route, role } only if the account may enter.
+     Throws a Somali message otherwise. */
+  async function loadAuthorizedProfile(userId) {
+    const { data, error } = await getClient()
       .from("profiles")
-      .select(
-        "id, full_name, role, is_active, institution_id"
-      )
+      .select("id, full_name, role, is_active, institution_id")
       .eq("id", userId)
       .maybeSingle();
 
     if (error) {
-      console.error("Profile lookup failed:", error);
-
-      throw new Error(
-        "Akoonka waa la xaqiijiyey, laakiin profile-ka lama akhrin karin. Hubi profiles RLS iyo xogta profile-ka."
-      );
+      console.error("Profile lookup failed:", error.code || error.message);
+      throw new Error("Profile-ka lama akhrin karo. La xiriir Super Admin.");
     }
 
     if (!data) {
-      throw new Error(
-        "Profile-ka isticmaalaha lama helin. La xiriir Super Admin."
-      );
+      throw new Error("Profile-ka lama helin. La xiriir Super Admin.");
     }
 
-    if (data.is_active === false) {
-      throw new Error(
-        "Akoonka waa la joojiyey. La xiriir maamulka GAAWOW EMS."
-      );
+    if (data.is_active !== true) {
+      throw new Error("Akoonkan waa la joojiyey. La xiriir maamulka GAAWOW EMS.");
     }
 
     const role = normalizeRole(data.role);
 
-    if (
-      !Object.prototype.hasOwnProperty.call(
-        ROLE_ROUTES,
-        role
-      )
-    ) {
-      throw new Error(
-        "Doorka akoonka lama aqoonsan. La xiriir Super Admin."
-      );
+    if (!Object.prototype.hasOwnProperty.call(ROLE_ROUTES, role)) {
+      throw new Error("Doorka akoonka lama aqoonsan. La xiriir Super Admin.");
     }
 
-    // Finance Manager must have an assigned institution.
     if (role === "finance_manager" && !data.institution_id) {
-      throw new Error(
-        "Finance Manager-ka machad looma qoondeyn. La xiriir Super Admin."
-      );
+      throw new Error("Finance Manager-ka machad looma qoondeyn. La xiriir Super Admin.");
     }
 
-    return {
-      ...data,
-      role,
-      route: ROLE_ROUTES[role]
-    };
+    return { role, route: ROLE_ROUTES[role] };
   }
 
-  async function login(event) {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
+  /* Turns a Supabase auth error into a clear Somali message.
+     Never shows raw server text to the user. */
+  function authErrorMessage(err) {
+    const msg = String((err && err.message) || "");
+
+    if (/invalid login credentials/i.test(msg)) {
+      return "Email ama Password waa khaldan yahay.";
     }
+    if (/email not confirmed/i.test(msg)) {
+      return "Email-kaaga weli lama xaqiijin. La xiriir maamulka.";
+    }
+    if (err && err.status === 429) {
+      return "Isku day badan. Sug daqiiqad, kadibna mar kale isku day.";
+    }
+    if (err && err.status >= 500) {
+      return "Server-ka cilad ayaa qaba. Mar kale isku day.";
+    }
+    return "Login-ka waa fashilmay. Hubi internet-ka, kadibna isku day mar kale.";
+  }
 
-    if (isSubmitting) return;
+  async function handleLogin(event) {
+    event.preventDefault();
 
-    clearMessage();
+    if (busy) return;
 
-    const emailInput = byId(
-      "email",
-      "login-email",
-      "loginEmail",
-      "user-email"
-    );
+    const emailEl = $("email");
+    const passEl = $("password");
 
-    const passwordInput = byId(
-      "password",
-      "login-password",
-      "loginPassword",
-      "user-password"
-    );
-
-    if (!emailInput || !passwordInput) {
-      showMessage(
-        "Email ama Password field lama helin. Hubi IDs-ka ku jira index.html."
-      );
-      console.error("Login inputs not found.");
+    if (!emailEl || !passEl) {
+      showMessage("Foomka login lama helin. Hubi index.html.", "error");
       return;
     }
 
-    const email = emailInput.value.trim();
-    const password = passwordInput.value;
+    const email = emailEl.value.trim().toLowerCase();
+    const password = passEl.value;
 
     if (!email || !password) {
-      showMessage("Fadlan geli Email iyo Password.");
+      showMessage("Fadlan geli Email iyo Password.", "error");
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      showMessage("Fadlan geli email sax ah.");
+    if (!EMAIL_RE.test(email)) {
+      showMessage("Fadlan geli email sax ah.", "error");
       return;
     }
 
-    isSubmitting = true;
+    busy = true;
     setLoading(true);
+    showMessage("", "info");
 
     try {
-      const client = getClient();
+      const sb = getClient();
 
-      // STEP 1: SUPABASE AUTHENTICATION
-      const {
-        data: authData,
-        error: authError
-      } = await client.auth.signInWithPassword({
-        email,
-        password
-      });
+      const { data: auth, error: authError } =
+        await sb.auth.signInWithPassword({ email, password });
 
       if (authError) {
-        console.error("SUPABASE AUTH ERROR:", {
-          name: authError.name,
-          message: authError.message,
-          status: authError.status,
-          code: authError.code
-        });
-
-        let message = "Supabase login wuu fashilmay.";
-
-        if (
-          /invalid login credentials/i.test(
-            authError.message || ""
-          )
-        ) {
-          message =
-            "Email ama Password waa khaldan yahay, ama akoonka lama heli karo.";
-        } else if (
-          /email not confirmed/i.test(
-            authError.message || ""
-          )
-        ) {
-          message =
-            "Email-ka weli lama xaqiijin. Hubi Supabase Auth.";
-        } else if (authError.status === 429) {
-          message =
-            "Codsiyo badan ayaa la diray. Sug wax yar kadibna isku day.";
-        } else if (authError.status >= 500) {
-          message =
-            "Supabase server ayaa cilad qaba. Dib u tijaabi.";
-        } else {
-          message =
-            "Supabase error: " +
-            (authError.message ||
-              "Sababta lama aqoonsan.") +
-            (authError.code
-              ? " (Code: " + authError.code + ")"
-              : "");
-        }
-
-        throw new Error(message);
+        console.error("Sign-in failed:", authError.code || authError.status || "unknown");
+        throw new Error(authErrorMessage(authError));
       }
 
-      if (!authData.user || !authData.session) {
-        throw new Error(
-          "Supabase ma soo celin user iyo session sax ah."
-        );
+      if (!auth || !auth.user || !auth.session) {
+        throw new Error("Login-ka lama xaqiijin. Isku day mar kale.");
       }
 
-      // STEP 2: VERIFY PROFILE AND ROLE
       let profile;
 
       try {
-        profile = await getAuthorizedProfile(
-          authData.user.id
-        );
+        profile = await loadAuthorizedProfile(auth.user.id);
       } catch (profileError) {
-        await client.auth.signOut();
+        // Signed in, but not allowed to use the system: end the session.
+        await sb.auth.signOut();
         throw profileError;
       }
 
-      // STEP 3: REDIRECT TO AUTHORIZED DASHBOARD
-      showMessage(
-        "Login waa guulaystay. Waxaa lagu gelinayaa boggaaga...",
-        "success"
-      );
+      showMessage("Login waa guulaystay. Waxaa lagu gelinayaa boggaaga...", "success");
 
-      console.info("Authorized login:", {
-        role: profile.role,
-        userId: authData.user.id,
-        route: profile.route
-      });
-
+      // Page is leaving; keep busy=true so the form cannot be submitted again.
       window.location.replace(profile.route);
 
     } catch (error) {
-      console.error("Login error:", error);
-
-      showMessage(
-        error && error.message
-          ? error.message
-          : "Khalad lama filaan ah ayaa dhacay."
-      );
-
-    } finally {
-      isSubmitting = false;
+      console.error("Login error:", error && error.message);
+      showMessage((error && error.message) || "Khalad lama filaan ah ayaa dhacay.", "error");
+      busy = false;
       setLoading(false);
     }
   }
 
-  function initializeLogin() {
-    const form = byId(
-      "login-form",
-      "loginForm"
-    );
+  function init() {
+    const form = $("loginForm");
 
-    const button = byId(
-      "login-button",
-      "loginButton",
-      "submit-login",
-      "submitLogin",
-      "login-btn"
-    );
-
-    if (form) {
-      form.addEventListener("submit", login);
-    } else if (button) {
-      button.addEventListener("click", login);
-    } else {
-      console.error(
-        "Login form/button lama helin. Hubi index.html IDs."
-      );
-
-      showMessage(
-        "Login button lama helin. Hubi HTML-ka bogga."
-      );
-
+    if (!form) {
+      console.error("GAAWOW EMS: #loginForm not found.");
       return;
     }
 
-    // OPTIONAL PASSWORD VISIBILITY
-    const togglePassword = byId(
-      "toggle-password",
-      "togglePassword",
-      "show-password"
-    );
+    form.addEventListener("submit", handleLogin);
 
-    const passwordInput = byId(
-      "password",
-      "login-password",
-      "loginPassword",
-      "user-password"
-    );
-
-    if (togglePassword && passwordInput) {
-      togglePassword.addEventListener("click", () => {
-        const hidden =
-          passwordInput.type === "password";
-
-        passwordInput.type = hidden
-          ? "text"
-          : "password";
-
-        togglePassword.setAttribute(
-          "aria-pressed",
-          String(hidden)
-        );
-      });
-    }
-
-    console.info(
-      "GAAWOW EMS Login V10 initialized."
-    );
+    console.info("GAAWOW EMS login ready.");
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener(
-      "DOMContentLoaded",
-      initializeLogin,
-      { once: true }
-    );
+    document.addEventListener("DOMContentLoaded", init, { once: true });
   } else {
-    initializeLogin();
+    init();
   }
-
-  // SAFE DIAGNOSTIC ACCESS
-  window.GAAWOW_LOGIN = Object.freeze({
-    version: "10.0",
-
-    testConnection: async () => {
-      try {
-        const client = getClient();
-
-        const { data, error } =
-          await client.auth.getSession();
-
-        if (error) throw error;
-
-        return {
-          ok: true,
-          sessionExists: Boolean(data.session),
-          message:
-            "Supabase client wuu shaqaynayaa."
-        };
-
-      } catch (error) {
-        return {
-          ok: false,
-          message:
-            error.message ||
-            "Supabase connection failed."
-        };
-      }
-    }
-  });
 
 })();
