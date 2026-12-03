@@ -125,15 +125,18 @@ footer{margin-top:22px;color:#e5e7eb;font-size:12px;text-align:center;opacity:.8
 </footer>
 
 <!-- SCRIPTS (order matters) -->
+<!-- 1. Supabase library (loaded ONCE) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"
         onerror="document.getElementById('result').innerHTML='<div class=&quot;panel bad&quot;><div class=&quot;icon&quot;>⚠</div><h2>Library lama soo dejin</h2><p>Hubi internet-ka, kadibna refresh samee.</p></div>'"></script>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
+<!-- 2. Main certificate verification -->
 <script src="verify.js?v=107"></script>
 
+<!-- 3. Seminar certificate verification -->
 <script src="verify-seminar.js?v=105"></script>
 
+<!-- 4. Mobile nav + QR scanner (must be LAST) -->
 <script src="verify-mobile.js?v=107"></script>
+
 </body>
 </html>
