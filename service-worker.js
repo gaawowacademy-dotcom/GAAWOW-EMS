@@ -1,56 +1,38 @@
-
-/* ==========================================
-   GAAWOW EMS PWA V4
-   SAFE UPDATE MANAGEMENT
-   ONLINE-ONLY MODE
-   ========================================== */
+/* GAAWOW EMS PWA v5 — online-only, no caching of data */
 
 "use strict";
 
 const CACHE_PREFIX = "gaawow-ems-pwa-";
-const SW_VERSION = "v4";
+const SW_VERSION = "v5";
 
-/* INSTALL */
-self.addEventListener("install", event => {
+self.addEventListener("install", function () {
   console.info("GAAWOW EMS SW installed:", SW_VERSION);
-
-  // Do not force activation during an active session.
-  // New versions wait for user approval.
+  // New versions wait for user approval (no forced activation).
 });
 
-/* ACTIVATE */
-self.addEventListener("activate", event => {
+self.addEventListener("activate", function (event) {
   event.waitUntil(
-    (async () => {
-
-      const cacheNames = await caches.keys();
-
+    (async function () {
+      const names = await caches.keys();
       await Promise.all(
-        cacheNames
-          .filter(name => name.startsWith(CACHE_PREFIX))
-          .map(name => caches.delete(name))
+        names
+          .filter(function (n) { return n.startsWith(CACHE_PREFIX); })
+          .map(function (n) { return caches.delete(n); })
       );
-
       await self.clients.claim();
-
       console.info("GAAWOW EMS SW activated:", SW_VERSION);
-
     })()
   );
 });
 
-/* USER-APPROVED UPDATE */
-self.addEventListener("message", event => {
-
+self.addEventListener("message", function (event) {
   if (event.data === "GAAWOW_SKIP_WAITING") {
     self.skipWaiting();
   }
-
 });
 
-/* ONLINE-ONLY POLICY
-   No offline cache.
-   No Supabase/API caching.
-   No offline success simulation.
-   All application requests use normal network handling.
-*/
+// Required for installability. Pass-through only: nothing is cached.
+self.addEventListener("fetch", function (event) {
+  if (event.request.method !== "GET") return;
+  event.respondWith(fetch(event.request));
+});
