@@ -1,6 +1,6 @@
 /* =========================================================
    GAAWOW EMS — app.js
-   Secure Login V2.1
+   Secure Login V2.2
    ---------------------------------------------------------
    STAFF:     Email + Password
    STUDENTS:  Student ID or Username + Password
@@ -22,7 +22,7 @@
    - safeSignOut() so cleanup never hides the real error
    - Institution required for more staff roles
    - Student ID checked before username (ga-xxx usernames work)
-   - Existing valid session is redirected automatically
+   - Old session is cleared on return, so login is asked again
 
    Password visibility is handled by index.html.
    ========================================================= */
@@ -689,39 +689,22 @@
 
 
   /* =======================================================
-     EXISTING SESSION CHECK
+     CLEAR OLD SESSION
+     -------------------------------------------------------
+     Marka qof soo laabto boggan, session-kii hore waa la
+     tirtiraa si mar kale loogu weydiiyo Username/Email iyo
+     Password.
      ======================================================= */
 
-  async function redirectIfAlreadyLoggedIn() {
+  async function clearExistingSession() {
     try {
-      const sb = getClient();
+      const { data } = await getClient().auth.getSession();
 
-      const { data, error } =
-        await sb.auth.getSession();
-
-      if (
-        error ||
-        !data ||
-        !data.session ||
-        !data.session.user
-      ) {
-        return;
+      if (data && data.session) {
+        await safeSignOut();
       }
-
-      const userId = data.session.user.id;
-
-      const profile =
-        await loadAuthorizedProfile(userId);
-
-      if (profile.role === "student") {
-        await verifyStudentAccess(userId, profile);
-      }
-
-      window.location.replace(profile.route);
-
     } catch (e) {
-      // Session is not valid for this system: clear it silently.
-      await safeSignOut();
+      // Ignore: the login form still works normally.
     }
   }
 
@@ -751,10 +734,10 @@
       handleLogin
     );
 
-    redirectIfAlreadyLoggedIn();
+    clearExistingSession();
 
     console.info(
-      "GAAWOW EMS Secure Login V2.1 ready."
+      "GAAWOW EMS Secure Login V2.2 ready."
     );
   }
 
