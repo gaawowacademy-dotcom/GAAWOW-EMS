@@ -1,15 +1,11 @@
 /* =========================================================
    GAAWOW EMS — app.js
-   Secure Login V2
+   Secure Login V2.1
    ---------------------------------------------------------
-   STAFF:
-   Email + Password
+   STAFF:     Email + Password
+   STUDENTS:  Student ID or Username + Password
 
-   STUDENTS:
-   Student ID or Username + Password
-
-   Student login uses:
-   Supabase Edge Function:
+   Student login uses Supabase Edge Function:
    student-username-login
 
    Security:
@@ -20,6 +16,13 @@
    - Suspended/withdrawn students blocked
    - No internal Auth email exposed
    - Existing Auth IDs and passwords preserved
+
+   V2.1 fixes:
+   - Edge Function status read from error.context.status
+   - safeSignOut() so cleanup never hides the real error
+   - Institution required for more staff roles
+   - Student ID checked before username (ga-xxx usernames work)
+   - Existing valid session is redirected automatically
 
    Password visibility is handled by index.html.
    ========================================================= */
@@ -48,6 +51,14 @@
     student: "student.html",
     finance_manager: "finance-dashboard.html"
   });
+
+  // Roles that MUST have an institution_id.
+  // Ka saar role haddii aysan machad lahayn (tusaale: parent).
+  const ROLES_NEED_INSTITUTION = Object.freeze([
+    "finance_manager",
+    "school_admin",
+    "teacher"
+  ]);
 
   const EMAIL_RE =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,6 +107,18 @@
     );
 
     return client;
+  }
+
+  /*
+   * Sign out without ever throwing, so the original
+   * error is never lost during cleanup.
+   */
+  async function safeSignOut() {
+    try {
+      await getClient().auth.signOut();
+    } catch (e) {
+      console.error("Sign-out failed:", e && e.message);
+    }
   }
 
 
@@ -208,11 +231,11 @@
     }
 
     if (
-      role === "finance_manager" &&
+      ROLES_NEED_INSTITUTION.includes(role) &&
       !data.institution_id
     ) {
       throw new Error(
-        "Finance Manager-ka machad looma qoondeyn. La xiriir Super Admin."
+        "Akoonkaaga machad looma qoondeyn. La xiriir Super Admin."
       );
     }
 
@@ -333,10 +356,7 @@
         auth.user.id
       );
 
-      /*
-       * Students must not use Gmail/email login.
-       * Their login method is Student ID or Username.
-       */
+      // Students must use Student ID / Username, not email.
       if (profile.role === "student") {
         throw new Error(
           "Ardaydu waa inay ku galaan Student ID ama Username, ma aha Gmail."
@@ -344,7 +364,7 @@
       }
 
     } catch (error) {
-      await sb.auth.signOut();
+      await safeSignOut();
 
       throw error;
     }
@@ -363,7 +383,6 @@
     /*
      * The Edge Function performs trusted database checks
      * and verifies the password through Supabase Auth.
-     *
      * Do not query internal Auth emails from the browser.
      */
 
@@ -379,14 +398,25 @@
       );
 
     if (error) {
+      // FunctionsHttpError keeps the HTTP status in error.context.status
+      const status =
+        (error.context && error.context.status) ||
+        error.status;
+
       console.error(
         "Student login function failed:",
-        error.status || "unknown"
+        status || "unknown"
       );
 
-      if (error.status === 429) {
+      if (status === 429) {
         throw new Error(
           "Isku day badan. Sug wax yar kadibna mar kale isku day."
+        );
+      }
+
+      if (status && status >= 500) {
+        throw new Error(
+          "Server-ka cilad ayaa qaba. Mar kale isku day."
         );
       }
 
@@ -407,11 +437,7 @@
       );
     }
 
-    /*
-     * Establish the normal Supabase session.
-     * Auth ID and password are not changed.
-     */
-
+    // Establish the normal Supabase session.
     const { data: sessionData, error: sessionError } =
       await sb.auth.setSession({
         access_token: data.session.access_token,
@@ -426,10 +452,10 @@
     ) {
       console.error(
         "Student session setup failed:",
-        sessionError?.code || "unknown"
+        (sessionError && sessionError.code) || "unknown"
       );
 
-      await sb.auth.signOut();
+      await safeSignOut();
 
       throw new Error(
         "Session-ka ardayga lama dejin karin. Mar kale isku day."
@@ -438,10 +464,7 @@
 
     const userId = sessionData.user.id;
 
-    /*
-     * Verify profile again after session establishment.
-     */
-
+    // Verify profile again after session establishment.
     try {
       const profile =
         await loadAuthorizedProfile(userId);
@@ -461,7 +484,7 @@
 
     } catch (error) {
       // Never leave an unauthorized session active.
-      await sb.auth.signOut();
+      await safeSignOut();
 
       throw error;
     }
@@ -477,29 +500,19 @@
       (err && err.message) || ""
     );
 
-    if (
-      /invalid login credentials/i.test(msg)
-    ) {
+    if (/invalid login credentials/i.test(msg)) {
       return "Email ama Password waa khaldan yahay.";
     }
 
-    if (
-      /email not confirmed/i.test(msg)
-    ) {
+    if (/email not confirmed/i.test(msg)) {
       return "Email-kaaga weli lama xaqiijin. La xiriir maamulka.";
     }
 
-    if (
-      err &&
-      err.status === 429
-    ) {
+    if (err && err.status === 429) {
       return "Isku day badan. Sug daqiiqad, kadibna mar kale isku day.";
     }
 
-    if (
-      err &&
-      err.status >= 500
-    ) {
+    if (err && err.status >= 500) {
       return "Server-ka cilad ayaa qaba. Mar kale isku day.";
     }
 
@@ -526,11 +539,7 @@
       );
     }
 
-    /*
-     * Email login is reserved for administrators
-     * and other staff accounts.
-     */
-
+    // Email login: administrators, staff and parents.
     if (identifier.includes("@")) {
       const email = identifier.toLowerCase();
 
@@ -546,38 +555,24 @@
       };
     }
 
-    /*
-     * Student ID format:
-     * GA-2026-000119
-     * GA-2026-0000117
-     */
+    // Student ID first: GA-2026-000119 / GA-2026-0000117
+    const upper = identifier.toUpperCase();
 
-    if (/^GA-/i.test(identifier)) {
-      const studentId = identifier.toUpperCase();
-
-      if (!STUDENT_ID_RE.test(studentId)) {
-        throw new Error(
-          "Student ID-ga aad gelisay ma saxna."
-        );
-      }
-
+    if (STUDENT_ID_RE.test(upper)) {
       return {
         type: "student",
-        value: studentId
+        value: upper
       };
     }
 
-    /*
-     * Username format:
-     * maxamed119
-     * mokhtaar008
-     */
-
+    // Otherwise treat as username: maxamed119, ga-test, ...
     const username = identifier.toLowerCase();
 
     if (!USERNAME_RE.test(username)) {
       throw new Error(
-        "Username-ka aad gelisay ma saxna."
+        /^GA-/i.test(identifier)
+          ? "Student ID-ga aad gelisay ma saxna."
+          : "Username-ka aad gelisay ma saxna."
       );
     }
 
@@ -655,31 +650,21 @@
       let profile;
 
       if (loginIdentity.type === "email") {
-
-        // Staff, administration and parent login.
         profile = await loginStaff(
           loginIdentity.value,
           password
         );
-
       } else {
-
-        // Student ID or username login.
         profile = await loginStudent(
           loginIdentity.value,
           password
         );
-
       }
 
       showMessage(
         "Login waa guulaystay. Waxaa lagu gelinayaa boggaaga...",
         "success"
       );
-
-      /*
-       * Redirect to the authorized role dashboard.
-       */
 
       window.location.replace(
         profile.route
@@ -699,6 +684,44 @@
 
       busy = false;
       setLoading(false);
+    }
+  }
+
+
+  /* =======================================================
+     EXISTING SESSION CHECK
+     ======================================================= */
+
+  async function redirectIfAlreadyLoggedIn() {
+    try {
+      const sb = getClient();
+
+      const { data, error } =
+        await sb.auth.getSession();
+
+      if (
+        error ||
+        !data ||
+        !data.session ||
+        !data.session.user
+      ) {
+        return;
+      }
+
+      const userId = data.session.user.id;
+
+      const profile =
+        await loadAuthorizedProfile(userId);
+
+      if (profile.role === "student") {
+        await verifyStudentAccess(userId, profile);
+      }
+
+      window.location.replace(profile.route);
+
+    } catch (e) {
+      // Session is not valid for this system: clear it silently.
+      await safeSignOut();
     }
   }
 
@@ -728,8 +751,10 @@
       handleLogin
     );
 
+    redirectIfAlreadyLoggedIn();
+
     console.info(
-      "GAAWOW EMS Secure Login V2 ready."
+      "GAAWOW EMS Secure Login V2.1 ready."
     );
   }
 
