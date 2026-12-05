@@ -1,7 +1,3 @@
-GAAWOW EMS - app.js (Secure Login V2)
-
-Ku beddel dhammaan koodhka ku jira file-ka "app.js" kan:
-
 /* =========================================================
    GAAWOW EMS — app.js
    Secure Login V2
