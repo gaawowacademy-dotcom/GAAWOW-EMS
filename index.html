@@ -1,71 +1,786 @@
-GAAWOW EMS - index.html
+GAAWOW EMS | index.html
 
-Ku beddel qaybta login-ka ee hadda jirta qaybtaan:
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1E63">
+  <meta name="description" content="GAAWOW EMS - Education Management and Verification System">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="application-name" content="GAAWOW EMS">
 
-<section id="systemLoginSection">
-  <h2 class="form-heading">System Login</h2>
+  <link rel="manifest" href="/GAAWOW-EMS/manifest.json">
+  <link rel="icon" type="image/png" href="/GAAWOW-EMS/icon-192.png">
+  <link rel="apple-touch-icon" href="/GAAWOW-EMS/icon-192.png">
 
-  <p class="form-description">
-    Administrators, staff and students can sign in securely
-  </p>
+  <title>GAAWOW EMS | Secure Login</title>
 
-  <form id="loginForm" autocomplete="on">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    <div class="form-group">
-      <label for="email">
-        Email / Student ID / Username
-      </label>
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(212,175,55,0.22), transparent 32%),
+        linear-gradient(135deg, #07164a, #0B4DA2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+    }
 
-      <input
-        id="email"
-        name="email"
-        type="text"
-        inputmode="text"
-        autocomplete="username"
-        autocapitalize="off"
-        spellcheck="false"
-        placeholder="Email, Student ID ama Username"
-        maxlength="254"
-        required
+    .page {
+      width: 100%;
+      max-width: 460px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 24px;
+      padding: 34px 28px 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.28);
+      text-align: center;
+    }
+
+    .logo {
+      display: block;
+      width: 155px;
+      max-width: 72%;
+      height: auto;
+      margin: 0 auto 18px;
+      object-fit: contain;
+    }
+
+    .brand {
+      color: #0B1E63;
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .gold-line {
+      width: 72px;
+      height: 4px;
+      border-radius: 20px;
+      background: #D4AF37;
+      margin: 12px auto;
+    }
+
+    .subtitle {
+      color: #64748b;
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .form-heading {
+      color: #0B1E63;
+      font-size: 19px;
+      font-weight: 800;
+      margin-bottom: 7px;
+    }
+
+    .form-description {
+      color: #64748b;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+
+    .form-group {
+      text-align: left;
+      margin-bottom: 17px;
+    }
+
+    label {
+      display: block;
+      color: #1F2937;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+
+    input {
+      display: block;
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid #d7dce5;
+      border-radius: 11px;
+      padding: 14px 15px;
+      font-size: 16px;
+      outline: none;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    input:focus {
+      border-color: #0B4DA2;
+      box-shadow: 0 0 0 3px rgba(11,77,162,0.12);
+    }
+
+    .password-wrap {
+      position: relative;
+    }
+
+    .password-wrap input {
+      padding-right: 78px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: auto;
+      min-height: 30px;
+      margin: 0;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 6px;
+      background: #eef2f8;
+      color: #0B1E63;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .submit-btn {
+      display: block;
+      width: 100%;
+      min-height: 49px;
+      margin-top: 5px;
+      border: 0;
+      border-radius: 11px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(135deg, #0B4DA2, #0B1E63);
+      color: #ffffff;
+    }
+
+    .submit-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .submit-btn:active {
+      transform: scale(0.99);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    #message {
+      display: block;
+      min-height: 24px;
+      margin-top: 17px;
+      padding: 0;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      text-align: left;
+    }
+
+    #message.error,
+    #message.success {
+      padding: 12px;
+    }
+
+    #message.error {
+      color: #842029;
+      background: #f8d7da;
+      border: 1px solid #f5c2c7;
+    }
+
+    #message.success {
+      color: #155724;
+      background: #d4edda;
+      border: 1px solid #c3e6cb;
+    }
+
+    #message.info {
+      color: #64748b;
+      background: transparent;
+    }
+
+    .footer {
+      margin-top: 25px;
+      padding-top: 18px;
+      border-top: 1px solid #e5e7eb;
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.7;
+      text-align: center;
+    }
+
+    .security {
+      margin-top: 0;
+      color: #64748b;
+      line-height: 1.8;
+      text-align: center;
+    }
+
+    .official-brand .academy-name {
+      display: block;
+      color: #0B1E63;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .official-brand .academy-motto {
+      display: block;
+      color: #B38718;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+
+    .official-brand .system-title {
+      display: block;
+      color: #0B4DA2;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 7px;
+    }
+
+    .official-brand .developer-label {
+      display: block;
+      color: #94a3b8;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      margin-top: 10px;
+    }
+
+    .official-brand .developer-name {
+      display: block;
+      color: #0B1E63;
+      font-size: 12px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .official-brand .director-title {
+      display: block;
+      color: #64748b;
+      font-size: 10px;
+    }
+
+    .official-brand .copyright {
+      display: block;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #f1f3f5;
+      color: #94a3b8;
+      font-size: 9px;
+      line-height: 1.6;
+      letter-spacing: 0.3px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 13px;
+      }
+
+      .card {
+        padding: 29px 20px 24px;
+        border-radius: 20px;
+      }
+
+      .brand {
+        font-size: 24px;
+      }
+
+      .official-brand .academy-name {
+        font-size: 15px;
+      }
+
+      .official-brand .system-title {
+        font-size: 10px;
+      }
+
+      .official-brand .developer-name {
+        font-size: 11px;
+      }
+
+      .official-brand .copyright {
+        font-size: 9px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="page">
+    <section class="card" aria-labelledby="brand-title">
+
+      <img
+        class="logo"
+        src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png"
+        alt="GAAWOW Academy Logo"
+        width="155"
       >
-    </div>
 
-    <div class="form-group">
-      <label for="password">Password</label>
-
-      <div class="password-wrap">
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="current-password"
-          placeholder="Enter your password"
-          required
-        >
-
-        <button
-          type="button"
-          class="toggle-password"
-          id="togglePassword"
-          aria-label="Show password"
-          aria-pressed="false"
-        >
-          Show
-        </button>
+      <div class="brand" id="brand-title">
+        GAAWOW EMS
       </div>
-    </div>
 
-    <button
-      id="loginButton"
-      class="submit-btn"
-      type="submit"
-    >
-      LOGIN
-    </button>
+      <div class="gold-line"></div>
 
-  </form>
-</section>
+      <p class="subtitle">
+        Education Management &amp; Verification System
+      </p>
 
-Muhiim: Qaybtan waxay saxaysaa foomka, laakiin "app.js"-ka hadda jira weli wuxuu aqbalayaa Email oo keliya. Sidaas darteed Student ID iyo Username login-ku ma shaqaynayaan ilaa aan sidoo kale cusboonaysiinno "app.js" oo aan ku xirno Edge Function-ka "student-username-login".
+      <section id="systemLoginSection">
+        <h2 class="form-heading">System Login</h2>
 
-Ha beddelin qaybaha kale ee "index.html" hadda.
+        <p class="form-description">
+          Administrators, staff and students can sign in securely
+        </p>
+
+        <form id="loginForm" autocomplete="on">
+
+          <div class="form-group">
+            <label for="email">
+              Email / Student ID / Username
+            </label>
+
+            <input
+              id="email"
+              name="email"
+              type="text"
+              inputmode="text"
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="Email, Student ID ama Username"
+              maxlength="254"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+
+            <div class="password-wrap">
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+
+              <button
+                type="button"
+                class="toggle-password"
+                id="togglePassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button
+            id="loginButton"
+            class="submit-btn"
+            type="submit"
+          >
+            LOGIN
+          </button>
+
+        </form>
+      </section>
+
+      <div
+        id="message"
+        class="info"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></div>
+
+      <footer class="footer">
+        <div class="security official-brand">
+
+          <span class="academy-name">
+            GAAWOW ACADEMY
+          </span>
+
+          <span class="academy-motto">
+            ILAYSKA AQOONTA &amp; XIRFADDA
+          </span>
+
+          <span class="system-title">
+            GAAWOW EMS | Education Management &amp; Verification System
+          </span>
+
+          <span class="developer-label">
+            DEVELOPED &amp; MANAGED BY
+          </span>
+
+          <span class="developer-name">
+            Dr. Osmaan Mohamed Ibraahin
+          </span>
+
+          <span class="director-title">
+            Founder &amp; Director | GAAWOW ACADEMY
+          </span>
+
+          <span class="copyright">
+            © 2026 GAAWOW ACADEMY. All Rights Reserved.
+          </span>
+
+        </div>
+      </footer>
+
+    </section>
+  </main>
+
+  <!-- SUPABASE LIBRARY -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- LOGIN PAGE SUPPORT -->
+  <script>
+    (function () {
+      "use strict";
+
+      var messageBox = document.getElementById("message");
+
+      function showScriptError(text) {
+        if (!messageBox) return;
+
+        messageBox.textContent = text;
+        messageBox.className = "error";
+      }
+
+      window.addEventListener("error", function (event) {
+        console.error(
+          "GAAWOW EMS JavaScript error:",
+          event.message,
+          event.filename,
+          event.lineno
+        );
+
+        if (
+          event.target &&
+          event.target.tagName === "SCRIPT"
+        ) {
+          showScriptError(
+            "JavaScript file lama soo dejin. Hubi internet-ka iyo faylasha app.js."
+          );
+          return;
+        }
+
+        if (event.message) {
+          showScriptError(
+            "JavaScript error: " + event.message
+          );
+        }
+      });
+
+      window.addEventListener("unhandledrejection", function (event) {
+        console.error(
+          "GAAWOW EMS rejected promise:",
+          event.reason
+        );
+
+        var reason = event.reason;
+
+        if (reason && reason.message) {
+          showScriptError(
+            "System error: " + reason.message
+          );
+        }
+      });
+
+      // PASSWORD VISIBILITY
+      var toggleButton =
+        document.getElementById("togglePassword");
+
+      var passwordInput =
+        document.getElementById("password");
+
+      if (toggleButton && passwordInput) {
+        toggleButton.addEventListener("click", function () {
+          var show = passwordInput.type === "password";
+
+          passwordInput.type = show ? "text" : "password";
+          toggleButton.textContent = show ? "Hide" : "Show";
+
+          toggleButton.setAttribute(
+            "aria-pressed",
+            String(show)
+          );
+
+          toggleButton.setAttribute(
+            "aria-label",
+            show ? "Hide password" : "Show password"
+          );
+        });
+      }
+
+      // SUPABASE CHECK
+      window.addEventListener("load", function () {
+        if (
+          !window.supabase ||
+          typeof window.supabase.createClient !== "function"
+        ) {
+          showScriptError(
+            "Supabase library lama soo dejin. Hubi internet-ka iyo CDN-ga."
+          );
+
+          console.error(
+            "Supabase JS library unavailable."
+          );
+
+          return;
+        }
+
+        console.info(
+          "GAAWOW EMS: Supabase JavaScript library loaded."
+        );
+      });
+    })();
+  </script>
+
+  <!-- EXISTING LOGIN APPLICATION -->
+  <script src="./app.js"></script>
+
+  <!-- GAAWOW EMS UPDATE MANAGER -->
+  <script>
+    (function () {
+      "use strict";
+
+      var registration = null;
+      var refreshing = false;
+
+      var messageBox =
+        document.getElementById("message");
+
+      function showMessage(text, type) {
+        if (!messageBox) return;
+
+        messageBox.textContent = text;
+        messageBox.className = type || "info";
+      }
+
+      function createUpdateNotice() {
+        if (document.getElementById("gaawowUpdateNotice")) {
+          return;
+        }
+
+        var notice = document.createElement("div");
+
+        notice.id = "gaawowUpdateNotice";
+
+        notice.style.cssText = `
+          position:fixed;
+          left:15px;
+          right:15px;
+          bottom:20px;
+          z-index:99999;
+          background:#0B1E63;
+          color:#ffffff;
+          padding:16px;
+          border-radius:14px;
+          box-shadow:0 8px 30px rgba(0,0,0,.3);
+          font-family:Arial,sans-serif;
+          display:none;
+        `;
+
+        notice.innerHTML = `
+          <div style="font-weight:800;margin-bottom:7px">
+            GAAWOW EMS Update Available
+          </div>
+
+          <div style="font-size:13px;line-height:1.5;margin-bottom:12px">
+            A new version is ready. Finish your current work
+            before updating the application.
+          </div>
+
+          <button
+            id="gaawowUpdateNow"
+            type="button"
+            style="
+              width:100%;
+              padding:12px;
+              border:0;
+              border-radius:9px;
+              background:#D4AF37;
+              color:#0B1E63;
+              font-weight:800;
+              cursor:pointer;
+            "
+          >
+            UPDATE APP
+          </button>
+        `;
+
+        document.body.appendChild(notice);
+
+        var updateButton =
+          document.getElementById("gaawowUpdateNow");
+
+        updateButton.addEventListener("click", function () {
+          if (!registration || !registration.waiting) {
+            showMessage(
+              "Update is not ready yet. Please try again shortly.",
+              "info"
+            );
+            return;
+          }
+
+          this.disabled = true;
+          this.textContent = "UPDATING...";
+
+          registration.waiting.postMessage(
+            "GAAWOW_SKIP_WAITING"
+          );
+        });
+      }
+
+      function showUpdateNotice() {
+        createUpdateNotice();
+
+        var notice =
+          document.getElementById("gaawowUpdateNotice");
+
+        if (notice) {
+          notice.style.display = "block";
+        }
+      }
+
+      function watchForUpdates() {
+        if (!registration) return;
+
+        registration.addEventListener(
+          "updatefound",
+          function () {
+            var newWorker = registration.installing;
+
+            if (!newWorker) return;
+
+            newWorker.addEventListener(
+              "statechange",
+              function () {
+                if (
+                  newWorker.state === "installed" &&
+                  navigator.serviceWorker.controller
+                ) {
+                  showUpdateNotice();
+                }
+              }
+            );
+          }
+        );
+
+        if (registration.waiting) {
+          showUpdateNotice();
+        }
+
+        if (registration.installing) {
+          var installingWorker = registration.installing;
+
+          installingWorker.addEventListener(
+            "statechange",
+            function () {
+              if (
+                installingWorker.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+                showUpdateNotice();
+              }
+            }
+          );
+        }
+      }
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", async function () {
+          try {
+            registration =
+              await navigator.serviceWorker.register(
+                "/GAAWOW-EMS/service-worker.js",
+                {
+                  scope: "/GAAWOW-EMS/"
+                }
+              );
+
+            console.log(
+              "GAAWOW EMS PWA registered:",
+              registration.scope
+            );
+
+            watchForUpdates();
+
+            await registration.update();
+
+            if (registration.waiting) {
+              showUpdateNotice();
+            }
+
+          } catch (error) {
+            console.error(
+              "GAAWOW EMS PWA registration/update error:",
+              error
+            );
+          }
+        });
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          function () {
+            if (refreshing) return;
+
+            refreshing = true;
+
+            console.log(
+              "GAAWOW EMS new version activated. Reloading..."
+            );
+
+            window.location.reload();
+          }
+        );
+      }
+
+    })();
+  </script>
+
+  <!-- INSTALL BANNER -->
+  <script src="./install-prompt.js?v=1"></script>
+
+</body>
+</html>
