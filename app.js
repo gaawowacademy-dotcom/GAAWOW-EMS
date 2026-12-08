@@ -1,30 +1,30 @@
+
 /* =========================================================
    GAAWOW EMS — app.js
-   Secure Login V2.2
+   Secure Login V2.3
    ---------------------------------------------------------
-   STAFF:     Email + Password
-   STUDENTS:  Student ID or Username + Password
+   STAFF:
+   Email + Password
 
-   Student login uses Supabase Edge Function:
-   student-username-login
+   STUDENTS:
+   Student ID or Username + Password
 
-   Security:
+   FIRST LOGIN:
+   Mandatory password change when server flag is true.
+
+   EDGE FUNCTIONS:
+   - student-username-login
+   - student-change-password
+
+   SECURITY:
    - Active profiles only
    - Active students only
    - account_enabled must be true
-   - Student profile and institution verified
-   - Suspended/withdrawn students blocked
+   - profile_id must equal auth_user_id
+   - Student institution verified
+   - Server-controlled app_metadata flag
    - No internal Auth email exposed
    - Existing Auth IDs and passwords preserved
-
-   V2.1 fixes:
-   - Edge Function status read from error.context.status
-   - safeSignOut() so cleanup never hides the real error
-   - Institution required for more staff roles
-   - Student ID checked before username (ga-xxx usernames work)
-   - Old session is cleared on return, so login is asked again
-
-   Password visibility is handled by index.html.
    ========================================================= */
 
 (() => {
@@ -43,6 +43,9 @@
   const STUDENT_LOGIN_FUNCTION =
     "student-username-login";
 
+  const STUDENT_PASSWORD_FUNCTION =
+    "student-change-password";
+
   const ROLE_ROUTES = Object.freeze({
     super_admin: "dashboard.html",
     school_admin: "school-dashboard.html",
@@ -52,8 +55,6 @@
     finance_manager: "finance-dashboard.html"
   });
 
-  // Roles that MUST have an institution_id.
-  // Ka saar role haddii aysan machad lahayn (tusaale: parent).
   const ROLES_NEED_INSTITUTION = Object.freeze([
     "finance_manager",
     "school_admin",
@@ -70,12 +71,13 @@
     /^[a-z0-9._-]{3,40}$/;
 
   const MAX_PASSWORD_LENGTH = 256;
+  const MIN_NEW_PASSWORD_LENGTH = 12;
 
   let client = null;
   let busy = false;
+  let initializationPromise = Promise.resolve();
 
-  const $ = (id) =>
-    document.getElementById(id);
+  const $ = (id) => document.getElementById(id);
 
 
   /* =======================================================
@@ -109,15 +111,19 @@
     return client;
   }
 
-  /*
-   * Sign out without ever throwing, so the original
-   * error is never lost during cleanup.
-   */
+
+  /* =======================================================
+     SAFE SIGN OUT
+     ======================================================= */
+
   async function safeSignOut() {
     try {
       await getClient().auth.signOut();
-    } catch (e) {
-      console.error("Sign-out failed:", e && e.message);
+    } catch (error) {
+      console.error(
+        "Sign-out failed:",
+        error && error.message
+      );
     }
   }
 
@@ -140,7 +146,7 @@
      LOADING STATE
      ======================================================= */
 
-  function setLoading(on) {
+  function setLoading(on, label) {
     const btn = $("loginButton");
 
     if (!btn) return;
@@ -153,7 +159,7 @@
     btn.disabled = on;
 
     btn.textContent = on
-      ? "CHECKING..."
+      ? (label || "CHECKING...")
       : btn.dataset.label;
 
     btn.setAttribute(
@@ -261,9 +267,16 @@
 
     const { data: student, error } = await getClient()
       .from("students")
-      .select(
-        "id, student_id, login_username, auth_user_id, institution_id, status, account_enabled"
-      )
+      .select(`
+        id,
+        student_id,
+        login_username,
+        auth_user_id,
+        profile_id,
+        institution_id,
+        status,
+        account_enabled
+      `)
       .eq("auth_user_id", userId)
       .maybeSingle();
 
@@ -284,9 +297,12 @@
       );
     }
 
-    if (student.auth_user_id !== userId) {
+    if (
+      student.auth_user_id !== userId ||
+      student.profile_id !== userId
+    ) {
       throw new Error(
-        "Xiriirka akoonka ardayga lama xaqiijin."
+        "Xiriirka Auth ID iyo Profile ID lama xaqiijin. La xiriir maamulka."
       );
     }
 
@@ -349,27 +365,22 @@
       );
     }
 
-    let profile;
-
     try {
-      profile = await loadAuthorizedProfile(
-        auth.user.id
-      );
+      const profile =
+        await loadAuthorizedProfile(auth.user.id);
 
-      // Students must use Student ID / Username, not email.
       if (profile.role === "student") {
         throw new Error(
           "Ardaydu waa inay ku galaan Student ID ama Username, ma aha Gmail."
         );
       }
 
+      return profile;
+
     } catch (error) {
       await safeSignOut();
-
       throw error;
     }
-
-    return profile;
   }
 
 
@@ -379,12 +390,6 @@
 
   async function loginStudent(identifier, password) {
     const sb = getClient();
-
-    /*
-     * The Edge Function performs trusted database checks
-     * and verifies the password through Supabase Auth.
-     * Do not query internal Auth emails from the browser.
-     */
 
     const { data, error } =
       await sb.functions.invoke(
@@ -398,7 +403,6 @@
       );
 
     if (error) {
-      // FunctionsHttpError keeps the HTTP status in error.context.status
       const status =
         (error.context && error.context.status) ||
         error.status;
@@ -437,7 +441,6 @@
       );
     }
 
-    // Establish the normal Supabase session.
     const { data: sessionData, error: sessionError } =
       await sb.auth.setSession({
         access_token: data.session.access_token,
@@ -464,7 +467,6 @@
 
     const userId = sessionData.user.id;
 
-    // Verify profile again after session establishment.
     try {
       const profile =
         await loadAuthorizedProfile(userId);
@@ -480,13 +482,390 @@
         profile
       );
 
+      /*
+       * The Edge Function response is the primary signal.
+       * The signed-in user's app_metadata is also checked.
+       * app_metadata is server-controlled, unlike user_metadata.
+       */
+      const serverFlag =
+        data.must_change_password === true;
+
+      const sessionFlag =
+        sessionData.user.app_metadata &&
+        sessionData.user.app_metadata.must_change_password === true;
+
+      profile.must_change_password =
+        serverFlag || sessionFlag;
+
       return profile;
 
     } catch (error) {
-      // Never leave an unauthorized session active.
+      await safeSignOut();
+      throw error;
+    }
+  }
+
+
+  /* =======================================================
+     PASSWORD CHANGE SCREEN
+     ======================================================= */
+
+  function createPasswordChangeScreen() {
+    const existing = $("firstLoginPasswordSection");
+
+    if (existing) return existing;
+
+    const section = document.createElement("section");
+    section.id = "firstLoginPasswordSection";
+    section.setAttribute("aria-labelledby", "firstPasswordTitle");
+
+    section.style.cssText = [
+      "text-align:left",
+      "margin-top:8px"
+    ].join(";");
+
+    const heading = document.createElement("h2");
+    heading.id = "firstPasswordTitle";
+    heading.className = "form-heading";
+    heading.textContent = "Change Your Password";
+
+    const description = document.createElement("p");
+    description.className = "form-description";
+    description.textContent =
+      "Amniga akoonkaaga awgiis, waa inaad beddeshaa password-kii ku-meelgaarka ahaa ka hor intaadan gelin Student Portal.";
+
+    const form = document.createElement("form");
+    form.id = "firstLoginPasswordForm";
+    form.autocomplete = "on";
+
+    const newGroup = document.createElement("div");
+    newGroup.className = "form-group";
+
+    const newLabel = document.createElement("label");
+    newLabel.htmlFor = "newStudentPassword";
+    newLabel.textContent = "New Password";
+
+    const newInput = document.createElement("input");
+    newInput.id = "newStudentPassword";
+    newInput.name = "new-password";
+    newInput.type = "password";
+    newInput.autocomplete = "new-password";
+    newInput.minLength = MIN_NEW_PASSWORD_LENGTH;
+    newInput.maxLength = MAX_PASSWORD_LENGTH;
+    newInput.required = true;
+    newInput.placeholder = "Enter a new password";
+
+    const confirmGroup = document.createElement("div");
+    confirmGroup.className = "form-group";
+
+    const confirmLabel = document.createElement("label");
+    confirmLabel.htmlFor = "confirmStudentPassword";
+    confirmLabel.textContent = "Confirm New Password";
+
+    const confirmInput = document.createElement("input");
+    confirmInput.id = "confirmStudentPassword";
+    confirmInput.name = "confirm-password";
+    confirmInput.type = "password";
+    confirmInput.autocomplete = "new-password";
+    confirmInput.minLength = MIN_NEW_PASSWORD_LENGTH;
+    confirmInput.maxLength = MAX_PASSWORD_LENGTH;
+    confirmInput.required = true;
+    confirmInput.placeholder = "Enter the new password again";
+
+    const help = document.createElement("p");
+    help.textContent =
+      "Password-ku waa inuu ahaadaa ugu yaraan 12 xaraf.";
+    help.style.cssText =
+      "color:#64748b;font-size:12px;line-height:1.6;margin:-7px 0 16px;";
+
+    const submit = document.createElement("button");
+    submit.id = "changeStudentPasswordButton";
+    submit.type = "submit";
+    submit.className = "submit-btn";
+    submit.textContent = "SAVE NEW PASSWORD";
+
+    const back = document.createElement("button");
+    back.type = "button";
+    back.textContent = "Sign out";
+    back.style.cssText = [
+      "display:block",
+      "width:100%",
+      "margin-top:12px",
+      "padding:11px",
+      "border:1px solid #d7dce5",
+      "border-radius:10px",
+      "background:#fff",
+      "color:#0B1E63",
+      "font-weight:700",
+      "cursor:pointer"
+    ].join(";");
+
+    newGroup.appendChild(newLabel);
+    newGroup.appendChild(newInput);
+
+    confirmGroup.appendChild(confirmLabel);
+    confirmGroup.appendChild(confirmInput);
+
+    form.appendChild(newGroup);
+    form.appendChild(confirmGroup);
+    form.appendChild(help);
+    form.appendChild(submit);
+
+    section.appendChild(heading);
+    section.appendChild(description);
+    section.appendChild(form);
+    section.appendChild(back);
+
+    back.addEventListener("click", async () => {
+      if (busy) return;
+
+      busy = true;
+      back.disabled = true;
+
       await safeSignOut();
 
-      throw error;
+      section.hidden = true;
+
+      const loginSection = $("systemLoginSection");
+      if (loginSection) loginSection.hidden = false;
+
+      const identifier = $("email");
+      const password = $("password");
+
+      if (identifier) identifier.value = "";
+      if (password) password.value = "";
+
+      busy = false;
+      back.disabled = false;
+
+      showMessage(
+        "Waad ka baxday akoonka. Mar kale ayaad geli kartaa.",
+        "info"
+      );
+    });
+
+    form.addEventListener("submit", handleFirstPasswordChange);
+
+    const loginSection = $("systemLoginSection");
+    if (loginSection && loginSection.parentNode) {
+      loginSection.parentNode.insertBefore(
+        section,
+        loginSection.nextSibling
+      );
+    }
+
+    return section;
+  }
+
+
+  /* =======================================================
+     SHOW MANDATORY PASSWORD CHANGE
+     ======================================================= */
+
+  function showFirstLoginPasswordChange() {
+    const loginSection = $("systemLoginSection");
+    const section = createPasswordChangeScreen();
+
+    if (loginSection) loginSection.hidden = true;
+
+    section.hidden = false;
+
+    const newPassword = $("newStudentPassword");
+
+    if (newPassword) {
+      newPassword.value = "";
+      newPassword.focus();
+    }
+
+    const confirmPassword = $("confirmStudentPassword");
+
+    if (confirmPassword) {
+      confirmPassword.value = "";
+    }
+
+    showMessage(
+      "Amniga akoonkaaga awgiis, marka hore beddel password-ka.",
+      "info"
+    );
+  }
+
+
+  /* =======================================================
+     FIRST LOGIN PASSWORD CHANGE HANDLER
+     ======================================================= */
+
+  async function handleFirstPasswordChange(event) {
+    event.preventDefault();
+
+    if (busy) return;
+
+    const newPasswordEl = $("newStudentPassword");
+    const confirmPasswordEl = $("confirmStudentPassword");
+    const submitButton = $("changeStudentPasswordButton");
+
+    if (!newPasswordEl || !confirmPasswordEl || !submitButton) {
+      showMessage(
+        "Password form lama helin. Refresh samee.",
+        "error"
+      );
+      return;
+    }
+
+    const newPassword = newPasswordEl.value;
+    const confirmPassword = confirmPasswordEl.value;
+
+    if (newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+      showMessage(
+        "Password cusub waa inuu ugu yaraan 12 xaraf ahaadaa.",
+        "error"
+      );
+      newPasswordEl.focus();
+      return;
+    }
+
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      showMessage(
+        "Password-ka aad gelisay aad buu u dheer yahay.",
+        "error"
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      showMessage(
+        "Labada password isma laha. Fadlan mar kale hubi.",
+        "error"
+      );
+      confirmPasswordEl.focus();
+      return;
+    }
+
+    busy = true;
+    submitButton.disabled = true;
+    submitButton.textContent = "SAVING...";
+
+    showMessage(
+      "Password-kaaga si ammaan ah ayaa loo beddelayaa...",
+      "info"
+    );
+
+    try {
+      const sb = getClient();
+
+      const { data: sessionData, error: sessionError } =
+        await sb.auth.getSession();
+
+      if (
+        sessionError ||
+        !sessionData ||
+        !sessionData.session
+      ) {
+        throw new Error(
+          "Session-kaagu wuu dhammaaday. Dib u gal."
+        );
+      }
+
+      const user = sessionData.session.user;
+
+      if (
+        !user ||
+        user.app_metadata?.must_change_password !== true
+      ) {
+        throw new Error(
+          "Xaqiijinta first-login lama helin. Dib u gal oo mar kale isku day."
+        );
+      }
+
+      const { data, error } =
+        await sb.functions.invoke(
+          STUDENT_PASSWORD_FUNCTION,
+          {
+            body: {
+              new_password: newPassword
+            }
+          }
+        );
+
+      if (error) {
+        const status =
+          (error.context && error.context.status) ||
+          error.status;
+
+        console.error(
+          "Password change function failed:",
+          status || "unknown"
+        );
+
+        if (status === 401) {
+          throw new Error(
+            "Session-kaagu wuu dhammaaday. Dib u gal."
+          );
+        }
+
+        if (status === 429) {
+          throw new Error(
+            "Isku day badan. Sug wax yar kadibna mar kale isku day."
+          );
+        }
+
+        if (status && status >= 500) {
+          throw new Error(
+            "Server-ka cilad ayaa qaba. Password change lama xaqiijin."
+          );
+        }
+
+        throw new Error(
+          "Password-ka lama beddeli karin. Hubi password-ka cusub kadibna isku day."
+        );
+      }
+
+      if (!data || data.success !== true) {
+        throw new Error(
+          (data && data.message) ||
+          "Password change lama xaqiijin."
+        );
+      }
+
+      /*
+       * The server has changed the password and cleared
+       * app_metadata.must_change_password.
+       * Sign out so the next login receives fresh metadata.
+       */
+      await safeSignOut();
+
+      const section = $("firstLoginPasswordSection");
+      if (section) section.hidden = true;
+
+      const loginSection = $("systemLoginSection");
+      if (loginSection) loginSection.hidden = false;
+
+      const identifier = $("email");
+      const password = $("password");
+
+      if (identifier) identifier.value = "";
+      if (password) password.value = "";
+
+      showMessage(
+        "Hambalyo! Password-kaaga si guul leh ayaa loo beddelay. Hadda ku gal Student ID/Username iyo password-ka cusub.",
+        "success"
+      );
+
+    } catch (error) {
+      console.error(
+        "First login password change failed:",
+        error && error.message
+      );
+
+      showMessage(
+        (error && error.message) ||
+        "Cilad ayaa dhacday. Mar kale isku day.",
+        "error"
+      );
+
+    } finally {
+      busy = false;
+      submitButton.disabled = false;
+      submitButton.textContent = "SAVE NEW PASSWORD";
     }
   }
 
@@ -539,7 +918,6 @@
       );
     }
 
-    // Email login: administrators, staff and parents.
     if (identifier.includes("@")) {
       const email = identifier.toLowerCase();
 
@@ -555,7 +933,6 @@
       };
     }
 
-    // Student ID first: GA-2026-000119 / GA-2026-0000117
     const upper = identifier.toUpperCase();
 
     if (STUDENT_ID_RE.test(upper)) {
@@ -565,7 +942,6 @@
       };
     }
 
-    // Otherwise treat as username: maxamed119, ga-test, ...
     const username = identifier.toLowerCase();
 
     if (!USERNAME_RE.test(username)) {
@@ -645,6 +1021,9 @@
     showMessage("", "info");
 
     try {
+      // Wait for old-session cleanup before signing in.
+      await initializationPromise;
+
       getClient();
 
       let profile;
@@ -661,14 +1040,20 @@
         );
       }
 
+      if (
+        profile.role === "student" &&
+        profile.must_change_password === true
+      ) {
+        showFirstLoginPasswordChange();
+        return;
+      }
+
       showMessage(
         "Login waa guulaystay. Waxaa lagu gelinayaa boggaaga...",
         "success"
       );
 
-      window.location.replace(
-        profile.route
-      );
+      window.location.replace(profile.route);
 
     } catch (error) {
       console.error(
@@ -682,29 +1067,36 @@
         "error"
       );
 
+    } finally {
       busy = false;
-      setLoading(false);
+
+      const passwordSection =
+        $("firstLoginPasswordSection");
+
+      if (!passwordSection || passwordSection.hidden) {
+        setLoading(false);
+      }
     }
   }
 
 
   /* =======================================================
      CLEAR OLD SESSION
-     -------------------------------------------------------
-     Marka qof soo laabto boggan, session-kii hore waa la
-     tirtiraa si mar kale loogu weydiiyo Username/Email iyo
-     Password.
      ======================================================= */
 
   async function clearExistingSession() {
     try {
-      const { data } = await getClient().auth.getSession();
+      const { data } =
+        await getClient().auth.getSession();
 
       if (data && data.session) {
         await safeSignOut();
       }
-    } catch (e) {
-      // Ignore: the login form still works normally.
+    } catch (error) {
+      console.error(
+        "Old session cleanup failed:",
+        error && error.message
+      );
     }
   }
 
@@ -734,10 +1126,11 @@
       handleLogin
     );
 
-    clearExistingSession();
+    // Prevent a login attempt from racing with old-session cleanup.
+    initializationPromise = clearExistingSession();
 
     console.info(
-      "GAAWOW EMS Secure Login V2.2 ready."
+      "GAAWOW EMS Secure Login V2.3 ready."
     );
   }
 
