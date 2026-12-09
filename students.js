@@ -1971,3 +1971,177 @@ if (document.readyState === "loading") {
 }
 
 })();
+
+/* =========================================================
+   GAAWOW EMS - students-account-addon  (paste at the END of students.js)
+   Intercepts the "Account", "Create Account" and "Reset Password"
+   buttons and uses create-student-account V3:
+   - no password typed in the browser (server generates it)
+   - one-time credential dialog with Copy button
+   - nothing stored in storage/URL/logs
+   ========================================================= */
+(() => {
+  "use strict";
+
+  const URL_ = "https://mytyvqwrxnxpxnxpiicj.supabase.co";
+  const KEY = "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
+  const FN = URL_ + "/functions/v1/create-student-account";
+  if (!window.supabase) return;
+  const sb = window.supabase.createClient(URL_, KEY);
+  let busy = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function msg(text, type) {
+    const box = $("message");
+    if (!box) { alert(text); return; }
+    box.textContent = text;
+    box.className = "message " + (type || "success");
+    box.style.display = "block";
+  }
+
+  function dialog(info) {
+    const old = $("gaawowCredDialog");
+    if (old) old.remove();
+    const ov = document.createElement("div");
+    ov.id = "gaawowCredDialog";
+    ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(4,13,39,.7);display:flex;align-items:center;justify-content:center;padding:15px;overflow-y:auto";
+    const box = document.createElement("div");
+    box.style.cssText = "width:100%;max-width:440px;background:#fff;border-radius:16px;padding:22px;font-family:Arial,Helvetica,sans-serif;box-shadow:0 20px 55px rgba(0,0,0,.3)";
+    const h = document.createElement("h3");
+    h.textContent = info.title;
+    h.style.cssText = "color:#0B1E63;margin:0 0 6px;font-size:18px";
+    const w = document.createElement("p");
+    w.textContent = "Save these credentials now. The password will NOT be shown again.";
+    w.style.cssText = "background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:9px;padding:10px;font-size:12px;line-height:1.5;margin:0 0 14px";
+    const row = (label, value, mono) => {
+      const d = document.createElement("div");
+      d.style.marginBottom = "11px";
+      const l = document.createElement("div");
+      l.textContent = label;
+      l.style.cssText = "font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px";
+      const v = document.createElement("div");
+      v.textContent = value;
+      v.style.cssText = "background:#f8fafc;border:1px solid #e5eaf2;border-radius:9px;padding:11px;font-size:15px;color:#172033;overflow-wrap:anywhere;user-select:all;" + (mono ? "font-family:Consolas,Menlo,monospace" : "");
+      d.appendChild(l); d.appendChild(v);
+      return d;
+    };
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "COPY CREDENTIALS";
+    copy.style.cssText = "width:100%;min-height:46px;border:0;border-radius:10px;background:#0B4DA2;color:#fff;font-weight:800;font-size:14px;cursor:pointer;margin-top:4px";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "I HAVE SAVED IT - CLOSE";
+    close.style.cssText = "width:100%;min-height:46px;border:1px solid #d7dee9;border-radius:10px;background:#fff;color:#0B1E63;font-weight:800;font-size:14px;cursor:pointer;margin-top:10px";
+    const text =
+      "GAAWOW EMS Student Login\nStudent: " + info.fullName +
+      "\nStudent ID: " + info.studentId +
+      "\nUsername: " + info.username +
+      "\nTemporary password: " + info.password +
+      "\nYou must change the password at first login.";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(text); copy.textContent = "COPIED \u2713"; }
+      catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
+        ta.remove();
+        copy.textContent = ok ? "COPIED \u2713" : "COPY FAILED - select and copy manually";
+      }
+    });
+    close.addEventListener("click", () => { info.password = ""; ov.remove(); });
+    box.append(h, w,
+      row("Student", info.fullName),
+      row("Student ID", info.studentId, true),
+      row("Username", info.username, true),
+      row("Temporary password", info.password, true),
+      copy, close);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  }
+
+  async function call(payload) {
+    let { data } = await sb.auth.getSession();
+    let token = data && data.session && data.session.access_token;
+    if (!token) throw new Error("Fadlan marka hore login samee.");
+    const send = (t) => fetch(FN, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: KEY, Authorization: "Bearer " + t },
+      body: JSON.stringify(payload)
+    });
+    let res = await send(token);
+    if (res.status === 401) {
+      const r = await sb.auth.refreshSession();
+      token = r.data && r.data.session && r.data.session.access_token;
+      if (!token) throw new Error("Session wuu dhammaaday. Dib u login samee.");
+      res = await send(token);
+    }
+    let j;
+    try { j = await res.json(); } catch (_) { throw new Error("Server response is not valid."); }
+    if (!res.ok || j.success === false)
+      throw new Error(j.error || j.message || "Operation failed (" + res.status + ").");
+    return j;
+  }
+
+  async function run(studentDbId) {
+    if (busy) return;
+    if (!studentDbId) { msg("Marka hore dooro student.", "error"); return; }
+    busy = true;
+    try {
+      const { data: s, error } = await sb.from("students")
+        .select("id, student_id, full_name, status, auth_user_id, account_enabled")
+        .eq("id", studentDbId).maybeSingle();
+      if (error || !s) throw new Error("Student lama helin.");
+
+      const hasAccount = Boolean(s.auth_user_id);
+      const action = hasAccount ? "reset" : "create";
+
+      if (String(s.status).toLowerCase() !== "active")
+        throw new Error("Kaliya ardayda active ah ayaa account heli kara.");
+
+      const ok = confirm(
+        (hasAccount ? "RESET password for:" : "CREATE account for:") +
+        "\n\n" + s.full_name + "\nStudent ID: " + s.student_id + "\n\nContinue?"
+      );
+      if (!ok) return;
+
+      msg("Working...", "warning");
+      const r = await call({ action, student_db_id: s.id, student_id: s.student_id });
+
+      dialog({
+        title: hasAccount ? "Password Reset" : "Account Created",
+        fullName: s.full_name || "",
+        studentId: s.student_id,
+        username: (r.student && r.student.login_username) || r.login_username || "",
+        password: r.temporary_password || ""
+      });
+      msg(hasAccount ? "Password reset: " + s.student_id : "Account created: " + s.student_id, "success");
+
+      const refresh = $("refreshStudentsButton");
+      if (refresh) refresh.click();
+    } catch (e) {
+      msg("Student account operation failed: " + (e && e.message || e), "error");
+    } finally {
+      busy = false;
+    }
+  }
+
+  // Capture phase: runs BEFORE the old students.js handlers.
+  document.addEventListener("click", (event) => {
+    const t = event.target;
+    if (!t || !t.closest) return;
+
+    const row = t.closest('[data-action="account"]');
+    const form = t.closest("#createAccountButton, #resetPasswordButton");
+    if (!row && !form) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+
+    const id = row ? row.dataset.id : (($("editStudentDbId") || {}).value || "");
+    run(id);
+  }, true);
+})();
