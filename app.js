@@ -1,8 +1,8 @@
 
 /* =========================================================
    GAAWOW EMS — app.js
-   Secure Login V2.3
-   ---------------------------------------------------------
+   Secure Login V2.4
+
    STAFF:
    Email + Password
 
@@ -10,7 +10,7 @@
    Student ID or Username + Password
 
    FIRST LOGIN:
-   Mandatory password change when server flag is true.
+   Mandatory password change.
 
    EDGE FUNCTIONS:
    - student-username-login
@@ -23,15 +23,15 @@
    - profile_id must equal auth_user_id
    - Student institution verified
    - Server-controlled app_metadata flag
+   - First-login session preserved
    - No internal Auth email exposed
-   - Existing Auth IDs and passwords preserved
    ========================================================= */
 
 (() => {
   "use strict";
 
   /* =======================================================
-     CONFIGURATION
+     1. CONFIGURATION
      ======================================================= */
 
   const SUPABASE_URL =
@@ -75,16 +75,20 @@
 
   let client = null;
   let busy = false;
-  let initializationPromise = Promise.resolve();
 
-  const $ = (id) => document.getElementById(id);
+  let initializationPromise =
+    Promise.resolve();
+
+  const $ = (id) =>
+    document.getElementById(id);
 
 
   /* =======================================================
-     SUPABASE CLIENT
+     2. SUPABASE CLIENT
      ======================================================= */
 
   function getClient() {
+
     if (client) return client;
 
     if (
@@ -113,26 +117,45 @@
 
 
   /* =======================================================
-     SAFE SIGN OUT
+     3. SAFE SIGN OUT
      ======================================================= */
 
   async function safeSignOut() {
+
     try {
-      await getClient().auth.signOut();
+
+      const { error } =
+        await getClient().auth.signOut();
+
+      if (error) {
+        console.error(
+          "Sign-out failed:",
+          error.code || "unknown"
+        );
+
+        return false;
+      }
+
+      return true;
+
     } catch (error) {
+
       console.error(
         "Sign-out failed:",
         error && error.message
       );
+
+      return false;
     }
   }
 
 
   /* =======================================================
-     MESSAGE DISPLAY
+     4. MESSAGE DISPLAY
      ======================================================= */
 
   function showMessage(text, type = "info") {
+
     const box = $("message");
 
     if (!box) return;
@@ -143,10 +166,11 @@
 
 
   /* =======================================================
-     LOADING STATE
+     5. LOGIN BUTTON STATE
      ======================================================= */
 
   function setLoading(on, label) {
+
     const btn = $("loginButton");
 
     if (!btn) return;
@@ -170,10 +194,11 @@
 
 
   /* =======================================================
-     ROLE NORMALIZATION
+     6. ROLE NORMALIZATION
      ======================================================= */
 
   function normalizeRole(role) {
+
     return String(role || "")
       .trim()
       .toLowerCase()
@@ -182,10 +207,11 @@
 
 
   /* =======================================================
-     PROFILE AUTHORIZATION
+     7. PROFILE AUTHORIZATION
      ======================================================= */
 
   async function loadAuthorizedProfile(userId) {
+
     const { data, error } = await getClient()
       .from("profiles")
       .select(
@@ -195,6 +221,7 @@
       .maybeSingle();
 
     if (error) {
+
       console.error(
         "Profile lookup failed:",
         error.code || "unknown"
@@ -255,32 +282,35 @@
 
 
   /* =======================================================
-     STUDENT ACCESS VERIFICATION
+     8. STUDENT ACCESS VERIFICATION
      ======================================================= */
 
   async function verifyStudentAccess(userId, profile) {
+
     if (!profile || profile.role !== "student") {
       throw new Error(
         "Akoonkan ma aha Student Account."
       );
     }
 
-    const { data: student, error } = await getClient()
-      .from("students")
-      .select(`
-        id,
-        student_id,
-        login_username,
-        auth_user_id,
-        profile_id,
-        institution_id,
-        status,
-        account_enabled
-      `)
-      .eq("auth_user_id", userId)
-      .maybeSingle();
+    const { data: student, error } =
+      await getClient()
+        .from("students")
+        .select(`
+          id,
+          student_id,
+          login_username,
+          auth_user_id,
+          profile_id,
+          institution_id,
+          status,
+          account_enabled
+        `)
+        .eq("auth_user_id", userId)
+        .maybeSingle();
 
     if (error) {
+
       console.error(
         "Student verification failed:",
         error.code || "unknown"
@@ -332,10 +362,11 @@
 
 
   /* =======================================================
-     STAFF EMAIL LOGIN
+     9. STAFF EMAIL LOGIN
      ======================================================= */
 
   async function loginStaff(email, password) {
+
     const sb = getClient();
 
     const { data: auth, error: authError } =
@@ -345,6 +376,7 @@
       });
 
     if (authError) {
+
       console.error(
         "Staff sign-in failed:",
         authError.code || authError.status || "unknown"
@@ -366,6 +398,7 @@
     }
 
     try {
+
       const profile =
         await loadAuthorizedProfile(auth.user.id);
 
@@ -378,17 +411,20 @@
       return profile;
 
     } catch (error) {
+
       await safeSignOut();
+
       throw error;
     }
   }
 
 
   /* =======================================================
-     STUDENT USERNAME / STUDENT ID LOGIN
+     10. STUDENT ID / USERNAME LOGIN
      ======================================================= */
 
   async function loginStudent(identifier, password) {
+
     const sb = getClient();
 
     const { data, error } =
@@ -403,6 +439,7 @@
       );
 
     if (error) {
+
       const status =
         (error.context && error.context.status) ||
         error.status;
@@ -453,9 +490,10 @@
       !sessionData.user ||
       !sessionData.session
     ) {
+
       console.error(
         "Student session setup failed:",
-        (sessionError && sessionError.code) || "unknown"
+        sessionError?.code || "unknown"
       );
 
       await safeSignOut();
@@ -468,6 +506,7 @@
     const userId = sessionData.user.id;
 
     try {
+
       const profile =
         await loadAuthorizedProfile(userId);
 
@@ -483,16 +522,16 @@
       );
 
       /*
-       * The Edge Function response is the primary signal.
-       * The signed-in user's app_metadata is also checked.
-       * app_metadata is server-controlled, unlike user_metadata.
+       * The Edge Function is the primary signal.
+       * app_metadata is also checked as a server-controlled
+       * secondary signal from the authenticated session.
        */
+
       const serverFlag =
         data.must_change_password === true;
 
       const sessionFlag =
-        sessionData.user.app_metadata &&
-        sessionData.user.app_metadata.must_change_password === true;
+        sessionData.user.app_metadata?.must_change_password === true;
 
       profile.must_change_password =
         serverFlag || sessionFlag;
@@ -500,52 +539,74 @@
       return profile;
 
     } catch (error) {
+
       await safeSignOut();
+
       throw error;
     }
   }
 
 
   /* =======================================================
-     PASSWORD CHANGE SCREEN
+     11. CREATE PASSWORD CHANGE SCREEN
      ======================================================= */
 
   function createPasswordChangeScreen() {
-    const existing = $("firstLoginPasswordSection");
+
+    const existing =
+      $("firstLoginPasswordSection");
 
     if (existing) return existing;
 
-    const section = document.createElement("section");
-    section.id = "firstLoginPasswordSection";
-    section.setAttribute("aria-labelledby", "firstPasswordTitle");
+    const section =
+      document.createElement("section");
 
-    section.style.cssText = [
-      "text-align:left",
-      "margin-top:8px"
-    ].join(";");
+    section.id =
+      "firstLoginPasswordSection";
 
-    const heading = document.createElement("h2");
+    section.setAttribute(
+      "aria-labelledby",
+      "firstPasswordTitle"
+    );
+
+    section.style.cssText =
+      "text-align:left;margin-top:8px;";
+
+    const heading =
+      document.createElement("h2");
+
     heading.id = "firstPasswordTitle";
     heading.className = "form-heading";
     heading.textContent = "Change Your Password";
 
-    const description = document.createElement("p");
+    const description =
+      document.createElement("p");
+
     description.className = "form-description";
+
     description.textContent =
       "Amniga akoonkaaga awgiis, waa inaad beddeshaa password-kii ku-meelgaarka ahaa ka hor intaadan gelin Student Portal.";
 
-    const form = document.createElement("form");
+    const form =
+      document.createElement("form");
+
     form.id = "firstLoginPasswordForm";
     form.autocomplete = "on";
 
-    const newGroup = document.createElement("div");
+    const newGroup =
+      document.createElement("div");
+
     newGroup.className = "form-group";
 
-    const newLabel = document.createElement("label");
+    const newLabel =
+      document.createElement("label");
+
     newLabel.htmlFor = "newStudentPassword";
     newLabel.textContent = "New Password";
 
-    const newInput = document.createElement("input");
+    const newInput =
+      document.createElement("input");
+
     newInput.id = "newStudentPassword";
     newInput.name = "new-password";
     newInput.type = "password";
@@ -555,14 +616,20 @@
     newInput.required = true;
     newInput.placeholder = "Enter a new password";
 
-    const confirmGroup = document.createElement("div");
+    const confirmGroup =
+      document.createElement("div");
+
     confirmGroup.className = "form-group";
 
-    const confirmLabel = document.createElement("label");
+    const confirmLabel =
+      document.createElement("label");
+
     confirmLabel.htmlFor = "confirmStudentPassword";
     confirmLabel.textContent = "Confirm New Password";
 
-    const confirmInput = document.createElement("input");
+    const confirmInput =
+      document.createElement("input");
+
     confirmInput.id = "confirmStudentPassword";
     confirmInput.name = "confirm-password";
     confirmInput.type = "password";
@@ -570,23 +637,32 @@
     confirmInput.minLength = MIN_NEW_PASSWORD_LENGTH;
     confirmInput.maxLength = MAX_PASSWORD_LENGTH;
     confirmInput.required = true;
-    confirmInput.placeholder = "Enter the new password again";
+    confirmInput.placeholder =
+      "Enter the new password again";
 
-    const help = document.createElement("p");
+    const help =
+      document.createElement("p");
+
     help.textContent =
       "Password-ku waa inuu ahaadaa ugu yaraan 12 xaraf.";
+
     help.style.cssText =
       "color:#64748b;font-size:12px;line-height:1.6;margin:-7px 0 16px;";
 
-    const submit = document.createElement("button");
+    const submit =
+      document.createElement("button");
+
     submit.id = "changeStudentPasswordButton";
     submit.type = "submit";
     submit.className = "submit-btn";
     submit.textContent = "SAVE NEW PASSWORD";
 
-    const back = document.createElement("button");
+    const back =
+      document.createElement("button");
+
     back.type = "button";
     back.textContent = "Sign out";
+
     back.style.cssText = [
       "display:block",
       "width:100%",
@@ -616,38 +692,70 @@
     section.appendChild(form);
     section.appendChild(back);
 
-    back.addEventListener("click", async () => {
-      if (busy) return;
+    back.addEventListener(
+      "click",
+      async () => {
 
-      busy = true;
-      back.disabled = true;
+        if (busy) return;
 
-      await safeSignOut();
+        busy = true;
+        back.disabled = true;
 
-      section.hidden = true;
+        const signedOut =
+          await safeSignOut();
 
-      const loginSection = $("systemLoginSection");
-      if (loginSection) loginSection.hidden = false;
+        if (!signedOut) {
 
-      const identifier = $("email");
-      const password = $("password");
+          showMessage(
+            "Ka bixitaanka akoonka wuu fashilmay. Mar kale isku day.",
+            "error"
+          );
 
-      if (identifier) identifier.value = "";
-      if (password) password.value = "";
+          busy = false;
+          back.disabled = false;
 
-      busy = false;
-      back.disabled = false;
+          return;
+        }
 
-      showMessage(
-        "Waad ka baxday akoonka. Mar kale ayaad geli kartaa.",
-        "info"
-      );
-    });
+        section.hidden = true;
 
-    form.addEventListener("submit", handleFirstPasswordChange);
+        const loginSection =
+          $("systemLoginSection");
 
-    const loginSection = $("systemLoginSection");
-    if (loginSection && loginSection.parentNode) {
+        if (loginSection) {
+          loginSection.hidden = false;
+        }
+
+        const identifier = $("email");
+        const password = $("password");
+
+        if (identifier) identifier.value = "";
+        if (password) password.value = "";
+
+        showMessage(
+          "Waad ka baxday akoonka. Mar kale ayaad geli kartaa.",
+          "info"
+        );
+
+        busy = false;
+        back.disabled = false;
+
+        setLoading(false);
+      }
+    );
+
+    form.addEventListener(
+      "submit",
+      handleFirstPasswordChange
+    );
+
+    const loginSection =
+      $("systemLoginSection");
+
+    if (
+      loginSection &&
+      loginSection.parentNode
+    ) {
       loginSection.parentNode.insertBefore(
         section,
         loginSection.nextSibling
@@ -659,25 +767,42 @@
 
 
   /* =======================================================
-     SHOW MANDATORY PASSWORD CHANGE
+     12. SHOW MANDATORY PASSWORD CHANGE
      ======================================================= */
 
   function showFirstLoginPasswordChange() {
-    const loginSection = $("systemLoginSection");
-    const section = createPasswordChangeScreen();
 
-    if (loginSection) loginSection.hidden = true;
+    const loginSection =
+      $("systemLoginSection");
+
+    const section =
+      createPasswordChangeScreen();
+
+    if (loginSection) {
+      loginSection.hidden = true;
+    }
 
     section.hidden = false;
 
-    const newPassword = $("newStudentPassword");
+    /*
+     * Important:
+     * Restore the hidden login button state.
+     * This prevents a disabled LOGIN button when
+     * the student signs out and returns to login.
+     */
+
+    setLoading(false);
+
+    const newPassword =
+      $("newStudentPassword");
+
+    const confirmPassword =
+      $("confirmStudentPassword");
 
     if (newPassword) {
       newPassword.value = "";
       newPassword.focus();
     }
-
-    const confirmPassword = $("confirmStudentPassword");
 
     if (confirmPassword) {
       confirmPassword.value = "";
@@ -691,56 +816,82 @@
 
 
   /* =======================================================
-     FIRST LOGIN PASSWORD CHANGE HANDLER
+     13. FIRST LOGIN PASSWORD CHANGE
      ======================================================= */
 
   async function handleFirstPasswordChange(event) {
+
     event.preventDefault();
 
     if (busy) return;
 
-    const newPasswordEl = $("newStudentPassword");
-    const confirmPasswordEl = $("confirmStudentPassword");
-    const submitButton = $("changeStudentPasswordButton");
+    const newPasswordEl =
+      $("newStudentPassword");
 
-    if (!newPasswordEl || !confirmPasswordEl || !submitButton) {
+    const confirmPasswordEl =
+      $("confirmStudentPassword");
+
+    const submitButton =
+      $("changeStudentPasswordButton");
+
+    if (
+      !newPasswordEl ||
+      !confirmPasswordEl ||
+      !submitButton
+    ) {
       showMessage(
         "Password form lama helin. Refresh samee.",
         "error"
       );
+
       return;
     }
 
-    const newPassword = newPasswordEl.value;
-    const confirmPassword = confirmPasswordEl.value;
+    const newPassword =
+      newPasswordEl.value;
 
-    if (newPassword.length < MIN_NEW_PASSWORD_LENGTH) {
+    const confirmPassword =
+      confirmPasswordEl.value;
+
+    if (
+      newPassword.length < MIN_NEW_PASSWORD_LENGTH
+    ) {
       showMessage(
         "Password cusub waa inuu ugu yaraan 12 xaraf ahaadaa.",
         "error"
       );
+
       newPasswordEl.focus();
+
       return;
     }
 
-    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+    if (
+      newPassword.length > MAX_PASSWORD_LENGTH
+    ) {
       showMessage(
         "Password-ka aad gelisay aad buu u dheer yahay.",
         "error"
       );
+
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (
+      newPassword !== confirmPassword
+    ) {
       showMessage(
         "Labada password isma laha. Fadlan mar kale hubi.",
         "error"
       );
+
       confirmPasswordEl.focus();
+
       return;
     }
 
     busy = true;
+
     submitButton.disabled = true;
     submitButton.textContent = "SAVING...";
 
@@ -750,43 +901,53 @@
     );
 
     try {
+
       const sb = getClient();
 
-      const { data: sessionData, error: sessionError } =
-        await sb.auth.getSession();
+      // -----------------------------------------------
+      // A. Verify local session exists
+      // -----------------------------------------------
+
+      const {
+        data: sessionData,
+        error: sessionError
+      } = await sb.auth.getSession();
 
       if (
         sessionError ||
         !sessionData ||
-        !sessionData.session
+        !sessionData.session ||
+        !sessionData.session.user
       ) {
         throw new Error(
           "Session-kaagu wuu dhammaaday. Dib u gal."
         );
       }
 
-      const user = sessionData.session.user;
+      /*
+       * Do not make a final security decision from
+       * browser metadata. The Edge Function verifies
+       * the actual user and mandatory flag server-side.
+       */
 
-      if (
-        !user ||
-        user.app_metadata?.must_change_password !== true
-      ) {
-        throw new Error(
-          "Xaqiijinta first-login lama helin. Dib u gal oo mar kale isku day."
-        );
-      }
+      // -----------------------------------------------
+      // B. Call secure password-change Edge Function
+      // -----------------------------------------------
 
-      const { data, error } =
-        await sb.functions.invoke(
-          STUDENT_PASSWORD_FUNCTION,
-          {
-            body: {
-              new_password: newPassword
-            }
+      const {
+        data,
+        error
+      } = await sb.functions.invoke(
+        STUDENT_PASSWORD_FUNCTION,
+        {
+          body: {
+            new_password: newPassword
           }
-        );
+        }
+      );
 
       if (error) {
+
         const status =
           (error.context && error.context.status) ||
           error.status;
@@ -802,6 +963,12 @@
           );
         }
 
+        if (status === 403) {
+          throw new Error(
+            "Xaqiijinta first-login way fashilantay. La xiriir maamulka."
+          );
+        }
+
         if (status === 429) {
           throw new Error(
             "Isku day badan. Sug wax yar kadibna mar kale isku day."
@@ -810,7 +977,7 @@
 
         if (status && status >= 500) {
           throw new Error(
-            "Server-ka cilad ayaa qaba. Password change lama xaqiijin."
+            "Server-ku weli ma xaqiijin dhammeystirka hawsha. Session-kaagu waa sii jirayaa; isku day mar kale."
           );
         }
 
@@ -819,25 +986,54 @@
         );
       }
 
-      if (!data || data.success !== true) {
+      if (
+        !data ||
+        data.success !== true ||
+        data.password_updated !== true
+      ) {
         throw new Error(
           (data && data.message) ||
           "Password change lama xaqiijin."
         );
       }
 
-      /*
-       * The server has changed the password and cleared
-       * app_metadata.must_change_password.
-       * Sign out so the next login receives fresh metadata.
-       */
-      await safeSignOut();
+      // -----------------------------------------------
+      // C. Sign out only after confirmed success
+      // -----------------------------------------------
 
-      const section = $("firstLoginPasswordSection");
-      if (section) section.hidden = true;
+      const signedOut =
+        await safeSignOut();
 
-      const loginSection = $("systemLoginSection");
-      if (loginSection) loginSection.hidden = false;
+      if (!signedOut) {
+
+        /*
+         * Password has been changed and the server
+         * confirmed success. Do not report failure.
+         * Tell the student to sign in again.
+         */
+
+        console.warn(
+          "Password changed but local sign-out failed."
+        );
+      }
+
+      // -----------------------------------------------
+      // D. Return to normal login screen
+      // -----------------------------------------------
+
+      const section =
+        $("firstLoginPasswordSection");
+
+      if (section) {
+        section.hidden = true;
+      }
+
+      const loginSection =
+        $("systemLoginSection");
+
+      if (loginSection) {
+        loginSection.hidden = false;
+      }
 
       const identifier = $("email");
       const password = $("password");
@@ -851,6 +1047,7 @@
       );
 
     } catch (error) {
+
       console.error(
         "First login password change failed:",
         error && error.message
@@ -863,18 +1060,27 @@
       );
 
     } finally {
+
       busy = false;
+
+      /*
+       * Restore button even after an error.
+       * The student can retry without refreshing.
+       */
+
       submitButton.disabled = false;
-      submitButton.textContent = "SAVE NEW PASSWORD";
+      submitButton.textContent =
+        "SAVE NEW PASSWORD";
     }
   }
 
 
   /* =======================================================
-     AUTH ERROR MESSAGES
+     14. AUTH ERROR MESSAGES
      ======================================================= */
 
   function authErrorMessage(err) {
+
     const msg = String(
       (err && err.message) || ""
     );
@@ -900,11 +1106,13 @@
 
 
   /* =======================================================
-     IDENTIFIER VALIDATION
+     15. IDENTIFIER VALIDATION
      ======================================================= */
 
   function classifyIdentifier(value) {
-    const identifier = String(value || "").trim();
+
+    const identifier =
+      String(value || "").trim();
 
     if (!identifier) {
       throw new Error(
@@ -919,7 +1127,9 @@
     }
 
     if (identifier.includes("@")) {
-      const email = identifier.toLowerCase();
+
+      const email =
+        identifier.toLowerCase();
 
       if (!EMAIL_RE.test(email)) {
         throw new Error(
@@ -933,7 +1143,8 @@
       };
     }
 
-    const upper = identifier.toUpperCase();
+    const upper =
+      identifier.toUpperCase();
 
     if (STUDENT_ID_RE.test(upper)) {
       return {
@@ -942,7 +1153,8 @@
       };
     }
 
-    const username = identifier.toLowerCase();
+    const username =
+      identifier.toLowerCase();
 
     if (!USERNAME_RE.test(username)) {
       throw new Error(
@@ -960,22 +1172,30 @@
 
 
   /* =======================================================
-     MAIN LOGIN HANDLER
+     16. MAIN LOGIN HANDLER
      ======================================================= */
 
   async function handleLogin(event) {
+
     event.preventDefault();
 
     if (busy) return;
 
-    const identifierEl = $("email");
-    const passwordEl = $("password");
+    const identifierEl =
+      $("email");
 
-    if (!identifierEl || !passwordEl) {
+    const passwordEl =
+      $("password");
+
+    if (
+      !identifierEl ||
+      !passwordEl
+    ) {
       showMessage(
         "Foomka login lama helin. Hubi index.html.",
         "error"
       );
+
       return;
     }
 
@@ -985,43 +1205,55 @@
     const password =
       passwordEl.value;
 
-    if (!rawIdentifier || !password) {
+    if (
+      !rawIdentifier ||
+      !password
+    ) {
       showMessage(
         "Fadlan geli aqoonsigaaga iyo Password-ka.",
         "error"
       );
+
       return;
     }
 
-    if (password.length > MAX_PASSWORD_LENGTH) {
+    if (
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
       showMessage(
         "Password-ka aad gelisay ma saxna.",
         "error"
       );
+
       return;
     }
 
     let loginIdentity;
 
     try {
+
       loginIdentity =
         classifyIdentifier(rawIdentifier);
 
     } catch (validationError) {
+
       showMessage(
         validationError.message,
         "error"
       );
+
       return;
     }
 
     busy = true;
 
     setLoading(true);
+
     showMessage("", "info");
 
     try {
-      // Wait for old-session cleanup before signing in.
+
+      // Wait for initial session verification.
       await initializationPromise;
 
       getClient();
@@ -1029,11 +1261,14 @@
       let profile;
 
       if (loginIdentity.type === "email") {
+
         profile = await loginStaff(
           loginIdentity.value,
           password
         );
+
       } else {
+
         profile = await loginStudent(
           loginIdentity.value,
           password
@@ -1044,7 +1279,9 @@
         profile.role === "student" &&
         profile.must_change_password === true
       ) {
+
         showFirstLoginPasswordChange();
+
         return;
       }
 
@@ -1053,9 +1290,12 @@
         "success"
       );
 
-      window.location.replace(profile.route);
+      window.location.replace(
+        profile.route
+      );
 
     } catch (error) {
+
       console.error(
         "GAAWOW EMS login failed:",
         error && error.message
@@ -1068,33 +1308,119 @@
       );
 
     } finally {
+
       busy = false;
 
-      const passwordSection =
-        $("firstLoginPasswordSection");
+      /*
+       * Always restore login button.
+       * It may be hidden, but it must not remain disabled.
+       */
 
-      if (!passwordSection || passwordSection.hidden) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
   }
 
 
   /* =======================================================
-     CLEAR OLD SESSION
+     17. EXISTING SESSION INITIALIZATION
      ======================================================= */
 
-  async function clearExistingSession() {
-    try {
-      const { data } =
-        await getClient().auth.getSession();
+  async function initializeExistingSession() {
 
-      if (data && data.session) {
-        await safeSignOut();
+    try {
+
+      const {
+        data,
+        error
+      } = await getClient().auth.getSession();
+
+      if (error) {
+        console.error(
+          "Session initialization failed:",
+          error.code || "unknown"
+        );
+
+        return;
       }
+
+      const session =
+        data && data.session;
+
+      if (!session) return;
+
+      const user =
+        session.user;
+
+      if (!user) {
+        await safeSignOut();
+        return;
+      }
+
+      /*
+       * Preserve ONLY an authenticated student session
+       * whose server-controlled first-login flag is true.
+       */
+
+      const mustChangePassword =
+        user.app_metadata?.must_change_password === true;
+
+      if (mustChangePassword) {
+
+        try {
+
+          const profile =
+            await loadAuthorizedProfile(user.id);
+
+          if (profile.role !== "student") {
+            throw new Error(
+              "First-login flag is not valid for this role."
+            );
+          }
+
+          await verifyStudentAccess(
+            user.id,
+            profile
+          );
+
+          // Keep the session alive.
+          showFirstLoginPasswordChange();
+
+          showMessage(
+            "Waa inaad beddeshaa password-kaaga ka hor intaadan gelin Student Portal.",
+            "info"
+          );
+
+          return;
+
+        } catch (validationError) {
+
+          console.error(
+            "First-login session validation failed:",
+            validationError && validationError.message
+          );
+
+          await safeSignOut();
+
+          showMessage(
+            "Xaqiijinta akoonka ardayga way fashilantay. La xiriir maamulka GAAWOW EMS.",
+            "error"
+          );
+
+          return;
+        }
+      }
+
+      /*
+       * Normal old sessions are cleared as before.
+       * Staff login behavior remains unchanged.
+       */
+
+      await safeSignOut();
+
     } catch (error) {
+
       console.error(
-        "Old session cleanup failed:",
+        "Existing session initialization error:",
         error && error.message
       );
     }
@@ -1102,20 +1428,26 @@
 
 
   /* =======================================================
-     INITIALIZATION
+     18. APPLICATION INITIALIZATION
      ======================================================= */
 
   function init() {
-    const form = $("loginForm");
+
+    const form =
+      $("loginForm");
 
     if (!form) {
+
       console.error(
         "GAAWOW EMS: #loginForm not found."
       );
+
       return;
     }
 
-    if (form.dataset.gaawowLoginReady === "true") {
+    if (
+      form.dataset.gaawowLoginReady === "true"
+    ) {
       return;
     }
 
@@ -1126,26 +1458,37 @@
       handleLogin
     );
 
-    // Prevent a login attempt from racing with old-session cleanup.
-    initializationPromise = clearExistingSession();
+    /*
+     * Inspect existing session first.
+     * Do not automatically sign out a student
+     * who still needs mandatory password change.
+     */
+
+    initializationPromise =
+      initializeExistingSession();
 
     console.info(
-      "GAAWOW EMS Secure Login V2.3 ready."
+      "GAAWOW EMS Secure Login V2.4 ready."
     );
   }
 
 
   /* =======================================================
-     START APPLICATION
+     19. START APPLICATION
      ======================================================= */
 
-  if (document.readyState === "loading") {
+  if (
+    document.readyState === "loading"
+  ) {
+
     document.addEventListener(
       "DOMContentLoaded",
       init,
       { once: true }
     );
+
   } else {
+
     init();
   }
 
