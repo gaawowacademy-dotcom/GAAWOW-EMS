@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -439,7 +438,7 @@ async function loadProgress(student){
 }
 
 /* ATTENDANCE */
-function timeText(v){return v?String(v).slice(0,8):"—"}
+function timeText(v){return v?String(v).slice(0,5):"—"}
 function renderAttendance(items){
  const count=s=>items.filter(x=>x.status===s).length;
  const present=count("present"),absent=count("absent"),late=count("late"),excused=count("excused");
@@ -458,11 +457,12 @@ async function loadAttendance(student){
  const {data,error}=await withTimeout(sb.from("attendance").select("id,institution_id,student_id,lesson_id,status,notes,recorded_at,published_at,is_published").eq("student_id",student.id).eq("institution_id",student.institution_id).eq("is_published",true).order("recorded_at",{ascending:false}),"Published attendance query");
  if(error)throw error;
  const list=data||[],ids=[...new Set(list.map(r=>r.lesson_id).filter(Boolean))];let map=new Map();
- if(ids.length)try{
-  const q=await sb.from("lessons").select("id,title,name,subject,lesson_date,start_time,end_time").in("id",ids);
-  if(!q.error)map=new Map((q.data||[]).map(x=>[x.id,x]));
- }catch(e){console.warn("Lesson lookup:",e)}
- renderAttendance(list.map(r=>{const l=map.get(r.lesson_id)||{};return{lesson:l.title||l.name||l.subject||"Lesson",date:l.lesson_date||r.recorded_at,start:l.start_time,end:l.end_time,status:String(r.status||"").toLowerCase(),notes:r.notes||""}}));
+ if(ids.length){
+  const q=await sb.from("lessons").select("id,title,lesson_date,start_time,end_time").in("id",ids);
+  if(q.error){console.error("Lesson lookup error:",q.error);showError("Lessons: "+errorText(q.error));}
+  else map=new Map((q.data||[]).map(x=>[x.id,x]));
+ }
+ renderAttendance(list.map(r=>{const l=map.get(r.lesson_id)||{};return{lesson:l.title||"Lesson",date:l.lesson_date||r.recorded_at,start:l.start_time,end:l.end_time,status:String(r.status||"").toLowerCase(),notes:r.notes||""}}));
 }
 
 /* GRADES */
