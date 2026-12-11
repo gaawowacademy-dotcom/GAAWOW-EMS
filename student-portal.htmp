@@ -85,6 +85,31 @@ a{color:var(--blue);font-weight:700;text-decoration:none}
 .whatsapp-head{display:flex;align-items:center;gap:12px;margin-bottom:15px}
 .whatsapp-icon{width:48px;height:48px;border-radius:14px;background:#dcfce7;color:#16834A;display:flex;align-items:center;justify-content:center;font-size:26px}
 .footer{text-align:center;color:#94a3b8;font-size:11px;padding:20px}
+#receiptModal{display:none;position:fixed;inset:0;z-index:999;background:#0009;overflow:auto;padding:12px}
+#receiptModal.open{display:block}
+.receipt-bar{max-width:297mm;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end}
+#receiptSheet{max-width:297mm;margin:0 auto;background:#fff;border:2px solid var(--navy);border-radius:6px;padding:22px 26px;color:#172033}
+.rc-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid var(--gold);padding-bottom:12px;margin-bottom:14px}
+.rc-brand{display:flex;align-items:center;gap:12px}.rc-brand img{width:64px;height:64px;object-fit:contain}
+.rc-brand h2{margin:0;color:var(--navy);font-size:20px}.rc-brand p{margin:3px 0 0;font-size:11px;color:var(--muted)}
+.rc-title{text-align:right}.rc-title h1{margin:0;color:var(--navy);font-size:24px;letter-spacing:1px}.rc-title p{margin:4px 0 0;font-size:12px}
+.rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-bottom:14px}
+.rc-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #cbd5e1;padding:7px 0;font-size:13px}
+.rc-row b{color:var(--muted);font-size:11px;text-transform:uppercase}.rc-row span{font-weight:700;text-align:right;overflow-wrap:anywhere}
+.rc-amount{display:flex;justify-content:space-between;align-items:center;background:#f1f5fb;border:2px solid var(--navy);border-radius:8px;padding:12px 18px;margin:8px 0 22px}
+.rc-amount small{color:var(--muted);font-weight:700;text-transform:uppercase;font-size:11px}.rc-amount strong{font-size:28px;color:var(--navy)}
+.rc-sign{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:34px;font-size:12px;color:var(--muted)}
+.rc-sign div{border-top:1px solid #64748b;padding-top:6px;text-align:center}
+.rc-foot{margin-top:16px;text-align:center;font-size:10px;color:var(--muted)}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+ body *{visibility:hidden!important}
+ #receiptSheet,#receiptSheet *{visibility:visible!important}
+ #receiptModal{position:static;background:none;padding:0;overflow:visible}
+ #receiptSheet{position:absolute;left:0;top:0;width:100%;max-width:none;border-radius:0}
+ .receipt-bar{display:none!important}
+}
+@media(max-width:600px){.rc-grid{grid-template-columns:1fr}.rc-head{flex-direction:column;align-items:flex-start}.rc-title{text-align:left}#receiptSheet{padding:14px}}
 @media(max-width:1000px){.grades-summary{grid-template-columns:repeat(3,1fr)}.portal-nav{grid-template-columns:repeat(5,1fr)}}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.info{grid-template-columns:repeat(2,1fr)}.progress-cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.grades-summary{grid-template-columns:repeat(2,1fr)}.progress-meters{grid-template-columns:1fr}.header{padding:12px}.brand h1{font-size:16px}.portal-tag{display:none}.portal-nav{grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}.nav-btn{min-height:58px;padding:7px 3px;font-size:10px}.quick-grid{grid-template-columns:repeat(2,1fr);gap:10px}.quick-card{min-height:115px;padding:12px;gap:9px}.quick-card b{font-size:13px}.att-summary{grid-template-columns:repeat(2,1fr)}.info{grid-template-columns:1fr}.progress-cards{grid-template-columns:repeat(2,1fr)}}
@@ -225,7 +250,7 @@ a{color:var(--blue);font-weight:700;text-decoration:none}
   <div class="section-panel" data-panel="payments">
    <button class="back-dashboard" data-section="dashboard">← Back to Dashboard</button>
    <section class="section"><h3>Payments</h3><div class="table-wrap"><table class="table">
-    <thead><tr><th>Amount</th><th>Currency</th><th>Method</th><th>Reference</th><th>Status</th><th>Paid At</th></tr></thead>
+    <thead><tr><th>Amount</th><th>Currency</th><th>Method</th><th>Reference</th><th>Status</th><th>Paid At</th><th>Receipt</th></tr></thead>
     <tbody id="paymentsBody"></tbody>
    </table></div></section>
   </div>
@@ -251,6 +276,14 @@ a{color:var(--blue);font-weight:700;text-decoration:none}
  </div>
  <div class="footer">GAAWOW ACADEMY | ILAYSKA AQOONTA IYO XIRFADDA</div>
 </main>
+
+<div id="receiptModal" role="dialog" aria-label="Payment receipt">
+ <div class="receipt-bar">
+  <button class="primary-btn" id="receiptPrintBtn" type="button">🖨 Print / Save PDF (A4)</button>
+  <button class="refresh-btn" id="receiptCloseBtn" type="button">✕ Close</button>
+ </div>
+ <div id="receiptSheet"></div>
+</div>
 
 <script>
 (() => {
@@ -548,10 +581,36 @@ function renderCertificates(list){
 }
 
 /* PAYMENTS */
+let paymentList=[],ctx={institution:null,course:null,classInfo:null};
+function canReceipt(r){return!["pending","failed","cancelled","canceled","refunded","rejected"].includes(String(r.status||"").toLowerCase())}
 function renderPayments(list){
- if(!list.length)return empty("paymentsBody",6,"No payment records available yet.");
- $("paymentsBody").innerHTML=list.map(r=>`<tr><td><b>${esc(num(r.amount))}</b></td><td>${esc(val(r.currency))}</td><td>${esc(val(r.payment_method))}</td><td>${esc(val(r.transaction_reference||r.provider_transaction_id))}</td><td><span class="status">${esc(val(r.status))}</span></td><td>${esc(date(r.paid_at||r.created_at))}</td></tr>`).join("");
+ paymentList=list;
+ if(!list.length)return empty("paymentsBody",7,"No payment records available yet.");
+ $("paymentsBody").innerHTML=list.map((r,i)=>`<tr><td><b>${esc(num(r.amount))}</b></td><td>${esc(val(r.currency))}</td><td>${esc(val(r.payment_method))}</td><td>${esc(val(r.transaction_reference||r.provider_transaction_id))}</td><td><span class="status">${esc(val(r.status))}</span></td><td>${esc(date(r.paid_at||r.created_at))}</td><td>${canReceipt(r)?`<button class="refresh-btn" type="button" data-receipt="${i}">🧾 Receipt</button>`:"—"}</td></tr>`).join("");
 }
+function openReceipt(r){
+ if(!r||!currentStudent)return;
+ const s=currentStudent,inst=ctx.institution,no=r.transaction_reference||r.provider_transaction_id||("RCT-"+String(r.id||"").slice(0,8).toUpperCase());
+ const row=(k,v)=>`<div class="rc-row"><b>${esc(k)}</b><span>${esc(val(v))}</span></div>`;
+ $("receiptSheet").innerHTML=`
+ <div class="rc-head">
+  <div class="rc-brand"><img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="Logo"><div><h2>${esc(val(inst?.name,"GAAWOW ACADEMY"))}</h2><p>Ilayska Aqoonta iyo Xirfadda · GAAWOW EMS</p></div></div>
+  <div class="rc-title"><h1>PAYMENT RECEIPT</h1><p>Receipt No: <b>${esc(no)}</b></p><p>Date: <b>${esc(date(r.paid_at||r.created_at))}</b></p></div>
+ </div>
+ <div class="rc-grid">
+  ${row("Student Name",s.full_name)}${row("Student ID",s.student_id)}
+  ${row("Course",ctx.course?.name)}${row("Class",ctx.classInfo?.name)}
+  ${row("Payment Method",r.payment_method)}${row("Reference",r.transaction_reference||r.provider_transaction_id)}
+  ${row("Payer Phone",r.payer_phone)}${row("Status",r.status)}
+ </div>
+ <div class="rc-amount"><small>Amount Paid</small><strong>${esc(num(r.amount))} ${esc(val(r.currency,""))}</strong></div>
+ <div class="rc-sign"><div>Student Signature</div><div>Authorized Signature / Stamp</div></div>
+ <div class="rc-foot">This receipt was generated electronically by GAAWOW EMS Student Portal on ${esc(new Date().toLocaleString("en-GB"))}.</div>`;
+ $("receiptModal").classList.add("open");
+}
+$("paymentsBody").addEventListener("click",e=>{const b=e.target.closest("[data-receipt]");if(b)openReceipt(paymentList[Number(b.dataset.receipt)])});
+$("receiptCloseBtn").addEventListener("click",()=>$("receiptModal").classList.remove("open"));
+$("receiptPrintBtn").addEventListener("click",()=>window.print());
 
 /* WHATSAPP */
 function sendWhatsAppSupport(){
@@ -668,6 +727,7 @@ async function loadPortal(){
    if(classInfo&&!sameId(classInfo.institution_id,student.institution_id))throw new Error("Class institution mismatch. Contact GAAWOW administration.");
   }
   renderAcademic(enrollment,course,department,classInfo,institution);
+  ctx={institution,course,classInfo};
 
   /* Independent modules */
   try{await loadProgress(student)}
@@ -687,7 +747,7 @@ async function loadPortal(){
   try{
    const payments=await rows("payments","id,institution_id,invoice_id,student_id,amount,currency,payment_method,provider,provider_transaction_id,transaction_reference,payer_phone,status,paid_at,metadata,created_at","student_id",student.id,"created_at");
    renderPayments(payments.filter(x=>sameId(x.institution_id,student.institution_id)));
-  }catch(e){console.warn("Payments:",e);empty("paymentsBody",6,"Payments could not be loaded. Check student access permissions.")}
+  }catch(e){console.warn("Payments:",e);empty("paymentsBody",7,"Payments could not be loaded. Check student access permissions.")}
 
   $("loading").style.display="none";$("portal").style.display="block";
   openSection("dashboard");icons();
