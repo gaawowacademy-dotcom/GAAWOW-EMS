@@ -89,19 +89,35 @@ a{color:var(--blue);font-weight:700;text-decoration:none}
 #receiptModal{display:none;position:fixed;inset:0;z-index:999;background:#0009;overflow:auto;padding:12px}
 #receiptModal.open{display:block}
 .receipt-bar{max-width:297mm;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end}
-#receiptSheet{max-width:297mm;margin:0 auto;background:#fff;border:2px solid var(--navy);border-radius:6px;padding:22px 26px;color:#172033}
-.rc-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid var(--gold);padding-bottom:12px;margin-bottom:14px}
-.rc-brand{display:flex;align-items:center;gap:12px}.rc-brand img{width:64px;height:64px;object-fit:contain}
-.rc-brand h2{margin:0;color:var(--navy);font-size:20px}.rc-brand p{margin:3px 0 0;font-size:11px;color:var(--muted)}
-.rc-title{text-align:right}.rc-title h1{margin:0;color:var(--navy);font-size:24px;letter-spacing:1px}.rc-title p{margin:4px 0 0;font-size:12px}
-.rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;margin-bottom:14px}
-.rc-row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #cbd5e1;padding:7px 0;font-size:13px}
-.rc-row b{color:var(--muted);font-size:11px;text-transform:uppercase}.rc-row span{font-weight:700;text-align:right;overflow-wrap:anywhere}
-.rc-amount{display:flex;justify-content:space-between;align-items:center;background:#f1f5fb;border:2px solid var(--navy);border-radius:8px;padding:12px 18px;margin:8px 0 22px}
-.rc-amount small{color:var(--muted);font-weight:700;text-transform:uppercase;font-size:11px}.rc-amount strong{font-size:28px;color:var(--navy)}
-.rc-sign{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:34px;font-size:12px;color:var(--muted)}
-.rc-sign div{border-top:1px solid #64748b;padding-top:6px;text-align:center}
-.rc-foot{margin-top:16px;text-align:center;font-size:10px;color:var(--muted)}
+#receiptSheet{position:relative;max-width:297mm;margin:0 auto;background:#fff;border:3px solid var(--navy);border-radius:6px;padding:10px;color:#172033;overflow:hidden}
+.rc-frame{position:relative;border:2px solid var(--gold);overflow:hidden;background:#fff}
+.rc-wm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:130px;font-weight:900;letter-spacing:14px;color:#0B1E6309;transform:rotate(-18deg);pointer-events:none;white-space:nowrap}
+.rc-band{position:relative;background:linear-gradient(135deg,#0B1E63,#0B4DA2);color:#fff;padding:18px 26px;display:flex;justify-content:space-between;align-items:center;gap:14px;border-bottom:5px solid var(--gold)}
+.rc-brand{display:flex;align-items:center;gap:14px}.rc-brand img{width:70px;height:70px;object-fit:contain;background:#fff;border-radius:50%;padding:5px}
+.rc-brand h2{margin:0;font-size:21px;letter-spacing:.5px}.rc-brand p{margin:4px 0 0;font-size:11px;color:#f0d36c}
+.rc-title{text-align:right}.rc-title h1{margin:0;font-size:26px;letter-spacing:2px;color:#fff}.rc-title span{display:block;margin-top:4px;font-size:12px;color:#f0d36c;font-weight:700}
+.rc-meta{position:relative;display:grid;grid-template-columns:repeat(3,1fr);background:#f1f5fb;border-bottom:1px solid #dbe3ef}
+.rc-meta div{padding:10px 26px;border-right:1px solid #dbe3ef}.rc-meta div:last-child{border-right:0}
+.rc-meta small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:.6px}
+.rc-meta b{display:block;margin-top:3px;font-size:14px;color:var(--navy);overflow-wrap:anywhere}
+.rc-body{position:relative;display:grid;grid-template-columns:1.6fr 1fr;gap:26px;padding:20px 26px 8px}
+.rc-sec{margin:0 0 6px;font-size:12px;color:var(--navy);text-transform:uppercase;letter-spacing:1px;border-left:4px solid var(--gold);padding-left:8px}
+.rc-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #cbd5e1;font-size:13px}
+.rc-row b{color:var(--muted);font-size:11px;text-transform:uppercase;font-weight:700}.rc-row span{font-weight:700;text-align:right;overflow-wrap:anywhere}
+.rc-gap{height:14px}
+.rc-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.rc-amount{width:100%;text-align:center;background:linear-gradient(160deg,#0B1E63,#0B4DA2);color:#fff;border-radius:14px;padding:18px 12px;border:3px solid var(--gold)}
+.rc-amount small{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#f0d36c;font-weight:700}
+.rc-amount strong{display:block;margin-top:6px;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+.rc-seal{transform:rotate(-12deg)}
+.rc-sign{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:70px;padding:10px 40px 6px;align-items:end}
+.rc-sig{text-align:center;font-size:12px;color:var(--muted)}
+.rc-sig .area{height:62px;display:flex;align-items:flex-end;justify-content:center}
+.rc-sig .area img,.rc-sig .area svg{max-height:60px;max-width:210px}
+.rc-sig .line{border-top:1.5px solid #475569;padding-top:6px}
+.rc-sig b{display:block;color:var(--navy);font-size:13px}
+.rc-foot{position:relative;margin-top:14px;background:var(--gold);color:var(--navy);text-align:center;font-size:10.5px;font-weight:700;padding:8px 12px}
+@media(max-width:700px){.rc-band{flex-direction:column;align-items:flex-start;padding:14px}.rc-title{text-align:left}.rc-title h1{font-size:21px}.rc-meta{grid-template-columns:1fr}.rc-meta div{border-right:0;border-bottom:1px solid #dbe3ef;padding:8px 14px}.rc-body{grid-template-columns:1fr;padding:14px}.rc-sign{grid-template-columns:1fr;gap:26px;padding:10px 18px}#receiptSheet{padding:6px}.rc-wm{font-size:70px}}
 @page{size:A4 landscape;margin:10mm}
 @media print{
  body *{visibility:hidden!important}
@@ -109,8 +125,8 @@ a{color:var(--blue);font-weight:700;text-decoration:none}
  #receiptModal{position:static;background:none;padding:0;overflow:visible}
  #receiptSheet{position:absolute;left:0;top:0;width:100%;max-width:none;border-radius:0}
  .receipt-bar{display:none!important}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-@media(max-width:600px){.rc-grid{grid-template-columns:1fr}.rc-head{flex-direction:column;align-items:flex-start}.rc-title{text-align:left}#receiptSheet{padding:14px}}
 @media(max-width:1000px){.grades-summary{grid-template-columns:repeat(3,1fr)}.portal-nav{grid-template-columns:repeat(5,1fr)}}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.info{grid-template-columns:repeat(2,1fr)}.progress-cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:600px){.grades-summary{grid-template-columns:repeat(2,1fr)}.progress-meters{grid-template-columns:1fr}.header{padding:12px}.brand h1{font-size:16px}.portal-tag{display:none}.portal-nav{grid-template-columns:repeat(3,1fr);gap:6px;padding:7px}.nav-btn{min-height:58px;padding:7px 3px;font-size:10px}.quick-grid{grid-template-columns:repeat(2,1fr);gap:10px}.quick-card{min-height:115px;padding:12px;gap:9px}.quick-card b{font-size:13px}.att-summary{grid-template-columns:repeat(2,1fr)}.info{grid-template-columns:1fr}.progress-cards{grid-template-columns:repeat(2,1fr)}}
@@ -296,6 +312,10 @@ const SUPABASE_URL="https://mytyvqwrxnxpxnxpiicj.supabase.co";
 const SUPABASE_KEY="sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
 const WHATSAPP_NUMBER="252615228824";
 const REQUEST_TIMEOUT_MS=15000;
+/* RECEIPT SIGNATURE SETTINGS — edit these */
+const SIGNATORY_NAME="Maamulka GAAWOW Academy";
+const SIGNATORY_TITLE="Authorized Signatory / Maamulaha";
+const SIGNATURE_IMG=""; /* optional: https link to a PNG of the real signature (transparent background) */
 
 let sb=null,currentStudent=null,allGradeResults=[];
 
@@ -594,20 +614,36 @@ function openReceipt(r){
  if(!r||!currentStudent)return;
  const s=currentStudent,inst=ctx.institution,no=r.transaction_reference||r.provider_transaction_id||("RCT-"+String(r.id||"").slice(0,8).toUpperCase());
  const row=(k,v)=>`<div class="rc-row"><b>${esc(k)}</b><span>${esc(val(v))}</span></div>`;
+ const st=String(r.status||"").toLowerCase(),paid=["paid","completed","success","successful","confirmed"].includes(st);
+ const seal=`<svg class="rc-seal" viewBox="0 0 120 120" width="112" height="112"><circle cx="60" cy="60" r="55" fill="none" stroke="#16834A" stroke-width="4"/><circle cx="60" cy="60" r="47" fill="none" stroke="#16834A" stroke-width="1.5" stroke-dasharray="3 3"/><text x="60" y="34" text-anchor="middle" font-size="9" font-weight="700" fill="#16834A" font-family="Arial">GAAWOW ACADEMY</text><text x="60" y="68" text-anchor="middle" font-size="${paid?28:17}" font-weight="900" fill="#16834A" font-family="Arial">${esc((paid?"PAID":val(r.status,"RECEIPT")).toUpperCase())}</text><text x="60" y="92" text-anchor="middle" font-size="9" font-weight="700" fill="#16834A" font-family="Arial">VERIFIED · EMS</text></svg>`;
+ const scribble=`<svg viewBox="0 0 160 60" width="160" height="60" fill="none" stroke="#0B1E63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 42 C16 6 30 6 34 30 S48 52 58 22 S78 6 84 32 S104 48 122 16 L152 30"/><path d="M20 50 C60 44 100 54 150 46"/></svg>`;
+ const sig=SIGNATURE_IMG?`<img crossorigin="anonymous" src="${esc(SIGNATURE_IMG)}" alt="Signature">`:scribble;
  $("receiptSheet").innerHTML=`
- <div class="rc-head">
-  <div class="rc-brand"><img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="Logo"><div><h2>${esc(val(inst?.name,"GAAWOW ACADEMY"))}</h2><p>Ilayska Aqoonta iyo Xirfadda · GAAWOW EMS</p></div></div>
-  <div class="rc-title"><h1>PAYMENT RECEIPT</h1><p>Receipt No: <b>${esc(no)}</b></p><p>Date: <b>${esc(date(r.paid_at||r.created_at))}</b></p></div>
- </div>
- <div class="rc-grid">
-  ${row("Student Name",s.full_name)}${row("Student ID",s.student_id)}
-  ${row("Course",ctx.course?.name)}${row("Class",ctx.classInfo?.name)}
-  ${row("Payment Method",r.payment_method)}${row("Reference",r.transaction_reference||r.provider_transaction_id)}
-  ${row("Payer Phone",r.payer_phone)}${row("Status",r.status)}
- </div>
- <div class="rc-amount"><small>Amount Paid</small><strong>${esc(num(r.amount))} ${esc(val(r.currency,""))}</strong></div>
- <div class="rc-sign"><div>Student Signature</div><div>Authorized Signature / Stamp</div></div>
- <div class="rc-foot">This receipt was generated electronically by GAAWOW EMS Student Portal on ${esc(new Date().toLocaleString("en-GB"))}.</div>`;
+ <div class="rc-frame"><div class="rc-wm">GAAWOW</div>
+  <div class="rc-band">
+   <div class="rc-brand"><img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="Logo"><div><h2>${esc(val(inst?.name,"GAAWOW ACADEMY"))}</h2><p>Ilayska Aqoonta iyo Xirfadda · GAAWOW EMS</p></div></div>
+   <div class="rc-title"><h1>PAYMENT RECEIPT</h1><span>Resiidka Lacag Bixinta</span></div>
+  </div>
+  <div class="rc-meta"><div><small>Receipt No</small><b>${esc(no)}</b></div><div><small>Date / Taariikh</small><b>${esc(date(r.paid_at||r.created_at))}</b></div><div><small>Status</small><b>${esc(val(r.status))}</b></div></div>
+  <div class="rc-body">
+   <div>
+    <h3 class="rc-sec">Student Information</h3>
+    ${row("Student Name",s.full_name)}${row("Student ID",s.student_id)}${row("Course",ctx.course?.name)}${row("Class",ctx.classInfo?.name)}
+    <div class="rc-gap"></div>
+    <h3 class="rc-sec">Payment Details</h3>
+    ${row("Payment Method",r.payment_method)}${row("Reference",r.transaction_reference||r.provider_transaction_id)}${row("Payer Phone",r.payer_phone)}${row("Currency",r.currency)}
+   </div>
+   <div class="rc-side">
+    <div class="rc-amount"><small>Amount Paid · Lacagta La Bixiyey</small><strong>${esc(num(r.amount))} ${esc(val(r.currency,""))}</strong></div>
+    ${seal}
+   </div>
+  </div>
+  <div class="rc-sign">
+   <div class="rc-sig"><div class="area"></div><div class="line"><b>${esc(val(s.full_name))}</b>Student Signature / Saxiixa Ardayga</div></div>
+   <div class="rc-sig"><div class="area">${sig}</div><div class="line"><b>${esc(SIGNATORY_NAME)}</b>${esc(SIGNATORY_TITLE)}</div></div>
+  </div>
+  <div class="rc-foot">Resiidkan waxaa si elektaroonig ah u soo saaray GAAWOW EMS · Generated ${esc(new Date().toLocaleString("en-GB"))}</div>
+ </div>`;
  $("receiptSheet").dataset.no=String(no);
  $("receiptModal").classList.add("open");
 }
@@ -620,7 +656,7 @@ async function downloadReceiptImage(){
  btn.disabled=true;btn.textContent="Preparing image...";
  const render=skipImages=>window.html2canvas(sheet,{scale:2,backgroundColor:"#ffffff",useCORS:true,windowWidth:1123,
   ignoreElements:skipImages?el=>el.tagName==="IMG":undefined,
-  onclone:doc=>{const c=doc.getElementById("receiptSheet");c.style.width="1100px";c.style.maxWidth="none";c.style.margin="0"}});
+  onclone:doc=>{const c=doc.getElementById("receiptSheet");c.style.width="1100px";c.style.maxWidth="none";c.style.margin="0";c.style.minHeight="780px"}});
  try{
   let canvas;
   try{canvas=await render(false);canvas.toDataURL("image/png")}
