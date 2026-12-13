@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Samee furaha saxiixa</title>
+<body style="font-family:sans-serif;max-width:600px;margin:auto;padding:16px">
+<h1>Furaha saxiixa</h1>
+<p>Hal mar oo keliya riix. Furaha PRIVATE cidna ha u dirin, chat-kanna ha ku soo dhejin.</p>
+<button id="b" style="padding:14px">Samee furaha</button>
+<h3>1. Secret: SIGNING_PRIVATE_JWK</h3><textarea id="s" rows="6" style="width:100%" readonly></textarea>
+<h3>2. SQL Editor</h3><textarea id="q" rows="6" style="width:100%" readonly></textarea>
+<script>
+b.onclick=async()=>{
+  b.disabled=true;
+  const k=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const priv=await crypto.subtle.exportKey("jwk",k.privateKey), pub=await crypto.subtle.exportKey("jwk",k.publicKey);
+  const kid="gaawow-"+new Date().toISOString().slice(0,10);
+  s.value=JSON.stringify({...priv,kid});
+  q.value="insert into public.certificate_signing_keys (key_id, public_jwk) values ('"+kid+"', '"+JSON.stringify(pub)+"');";
+};
+</script>
