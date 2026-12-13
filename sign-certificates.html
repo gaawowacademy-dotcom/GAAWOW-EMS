@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="so">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saxiixa shahaadooyinka | GAAWOW</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#f5f7fb;color:#00154F}
+header{background:#00154F;color:#fff;border-bottom:4px solid #F4AF1B;padding:16px;display:flex;gap:12px;align-items:center}
+header img{height:44px;background:#fff;border-radius:8px}h1{font-size:18px;margin:0}
+main{max-width:760px;margin:auto;padding:12px}
+article{background:#fff;border:1px solid #dbe3ef;border-radius:10px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+button{background:#00154F;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-weight:700;margin-top:8px}
+button:disabled{opacity:.4}input[type=file]{display:block;margin-top:8px;max-width:100%}
+iframe{width:100%;height:240px;border:1px solid #dbe3ef}#msg{font-weight:700;padding:8px 0}
+</style>
+<header><img src="logo.png" alt="GAAWOW Academy"><h1>Saxiixa Agaasimaha</h1></header>
+<main><div id="msg">Waa la soo rarayaa…</div><div id="list"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(async()=>{
+const db=supabase.createClient("https://mytyvqwrxnxpxnxpiicj.supabase.co","sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
+const msg=document.getElementById("msg"), list=document.getElementById("list");
+const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;parent.appendChild(n);return n;};
+const {data:{user}}=await db.auth.getUser();
+if(!user){msg.textContent="Marka hore EMS-ka gal.";return;}
+const {data:me}=await db.from("profiles").select("role").eq("id",user.id).single();
+if(me?.role!=="super_admin"){msg.textContent="Boggan waxaa leh Agaasimaha oo keliya.";return;}
+
+async function call(fields){
+  const body=new FormData();for(const k in fields)body.append(k,fields[k]);
+  const {data,error}=await db.functions.invoke("certificates",{body});
+  if(error){let m=error.message;try{m=(await error.context.json()).error}catch{}throw new Error(m);}
+  return data;
+}
+async function load(){
+  const r=await Promise.all([
+    db.from("certificates").select("*").eq("status","valid").neq("certificate_type","authentication_letter"),
+    db.from("seminar_certificates").select("*").eq("status","valid"),
+    db.from("certificate_signatures").select("*"),
+    db.from("certificate_revocations").select("signature_id")]);
+  const bad=r.find(x=>x.error);if(bad){msg.textContent=bad.error.message;return;}
+  const [c,s,sigs,revs]=r.map(x=>x.data);
+  list.textContent="";
+  const signed=new Set(sigs.map(x=>x.source_id)), revoked=new Set(revs.map(x=>x.signature_id));
+  const pending=[...c.map(x=>["certificate",x,x.course_name_snapshot]),...s.map(x=>["seminar",x,x.seminar_title])]
+    .filter(x=>!signed.has(x[1].id));
+  msg.textContent=`Sugaya saxiix: ${pending.length}. La saxiixay: ${sigs.length}. La laalay: ${revs.length}.`;
+  for(const [type,x,title] of pending){
+    const a=el("article","",list);
+    el("strong",x.student_name_snapshot,a);el("div",`${title}, ${x.certificate_no}, ${x.issue_date}`,a);
+    const file=el("input","",a);file.type="file";file.accept="application/pdf";
+    const view=el("iframe","",a);view.hidden=true;view.title="Preview";
+    const open=el("a","Fur PDF-ka oo hubi",a);open.target="_blank";open.hidden=true;
+    const btn=el("button","Saxiix",a);btn.disabled=true;
+    file.onchange=()=>{const f=file.files[0];btn.disabled=!f;view.hidden=open.hidden=!f;
+      if(f)view.src=open.href=URL.createObjectURL(f);};
+    btn.onclick=async()=>{
+      if(!confirm(`Ma hubisay PDF-ka? Saxiix shahaadada ${x.certificate_no} ee ${x.student_name_snapshot}?`))return;
+      btn.disabled=true;
+      try{await call({action:"sign",source_type:type,source_id:x.id,pdf:file.files[0]});await load();}
+      catch(e){alert(e.message);btn.disabled=false;}
+    };
+  }
+  for(const g of sigs){
+    const a=el("article","",list);
+    el("strong",g.snapshot.name,a);el("div",`${g.certificate_no}, la saxiixay ${g.signed_at.slice(0,10)}`,a);
+    if(revoked.has(g.id)){el("div","Waa la laalay",a);continue;}
+    el("button","Laal",a).onclick=async()=>{
+      const reason=prompt("Sababta laalidda (ugu yaraan 5 xaraf):");if(!reason)return;
+      try{await call({action:"revoke",signature_id:g.id,reason});await load();}catch(e){alert(e.message);}
+    };
+  }
+}
+load();
+})();
+</script>
+</html>
