@@ -8,17 +8,21 @@ header{background:#00154F;color:#fff;border-bottom:4px solid #F4AF1B;padding:16p
 header img{height:44px;background:#fff;border-radius:8px}h1{font-size:18px;margin:0}
 main{max-width:760px;margin:auto;padding:12px}
 article{background:#fff;border:1px solid #dbe3ef;border-radius:10px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
-button{background:#00154F;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-weight:700;margin-top:8px}
-button:disabled{opacity:.4}input[type=file]{display:block;margin-top:8px;max-width:100%}
-iframe{width:100%;height:240px;border:1px solid #dbe3ef}#msg{font-weight:700;padding:8px 0}
+.tag{display:inline-block;background:#eef2ff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;margin-bottom:6px}
+button{background:#00154F;color:#fff;border:0;border-radius:8px;padding:12px 16px;font-weight:700;margin:8px 8px 0 0}
+button:disabled{opacity:.4}iframe{width:100%;height:240px;border:1px solid #dbe3ef;margin-top:8px}#msg{font-weight:700;padding:8px 0}
 </style>
 <header><img src="logo.png" alt="GAAWOW Academy"><h1>Saxiixa Agaasimaha</h1></header>
 <main><div id="msg">Waa la soo rarayaa…</div><div id="list"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="cert-pdf.js"></script>
 <script>
 (async()=>{
 const db=supabase.createClient("https://mytyvqwrxnxpxnxpiicj.supabase.co","sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
 const msg=document.getElementById("msg"), list=document.getElementById("list");
+const LABEL={completion:"Completion",training:"Training",diploma:"Diploma",seminar:"Seminar",authentication:"Authentication Letter"};
 const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;parent.appendChild(n);return n;};
 const {data:{user}}=await db.auth.getUser();
 if(!user){msg.textContent="Marka hore EMS-ka gal.";return;}
@@ -31,32 +35,56 @@ async function call(fields){
   if(error){let m=error.message;try{m=(await error.context.json()).error}catch{}throw new Error(m);}
   return data;
 }
+function photoUrl(p){
+  if(!p)return null; if(/^https?:/i.test(p))return p;
+  return db.storage.from("student-photos").getPublicUrl(p).data.publicUrl;
+}
 async function load(){
   const r=await Promise.all([
-    db.from("certificates").select("*").eq("status","valid").neq("certificate_type","authentication_letter"),
+    db.from("certificates").select("*").eq("status","valid"),
     db.from("seminar_certificates").select("*").eq("status","valid"),
     db.from("certificate_signatures").select("*"),
-    db.from("certificate_revocations").select("signature_id")]);
+    db.from("certificate_revocations").select("signature_id"),
+    db.from("authentication_letters").select("*")]);
   const bad=r.find(x=>x.error);if(bad){msg.textContent=bad.error.message;return;}
-  const [c,s,sigs,revs]=r.map(x=>x.data);
-  list.textContent="";
+  const [c,s,sigs,revs,letters]=r.map(x=>x.data);
   const signed=new Set(sigs.map(x=>x.source_id)), revoked=new Set(revs.map(x=>x.signature_id));
-  const pending=[...c.map(x=>["certificate",x,x.course_name_snapshot]),...s.map(x=>["seminar",x,x.seminar_title])]
-    .filter(x=>!signed.has(x[1].id));
+  const pending=[...c.map(x=>["certificate",x]),...s.map(x=>["seminar",x])].filter(x=>!signed.has(x[1].id));
+  const ids=[...new Set(pending.map(x=>x[1].student_id))];
+  const [st,en]=ids.length?await Promise.all([
+    db.from("students").select("id,student_id,photo_url").in("id",ids),
+    db.from("enrollments").select("student_id,course_id,start_date").in("student_id",ids)]):[{data:[]},{data:[]}];
+  const stu=Object.fromEntries((st.data||[]).map(x=>[x.id,x]));
+  list.textContent="";
   msg.textContent=`Sugaya saxiix: ${pending.length}. La saxiixay: ${sigs.length}. La laalay: ${revs.length}.`;
-  for(const [type,x,title] of pending){
+  for(const [type,x] of pending){
+    const kind=GAAWOW_CERT.kindFor(type,x), S=stu[x.student_id]||{}, L=letters.find(l=>l.certificate_id===x.id)||{};
+    const enr=(en.data||[]).filter(e=>e.student_id===x.student_id&&e.course_id===x.course_id).sort((a,b)=>String(b.start_date).localeCompare(String(a.start_date)))[0]||{};
+    const title=type==="seminar"?x.seminar_title:x.course_name_snapshot;
     const a=el("article","",list);
-    el("strong",x.student_name_snapshot,a);el("div",`${title}, ${x.certificate_no}, ${x.issue_date}`,a);
-    const file=el("input","",a);file.type="file";file.accept="application/pdf";
+    el("span",LABEL[kind],a).className="tag";
+    el("div","",a).append(Object.assign(document.createElement("strong"),{textContent:x.student_name_snapshot}));
+    el("div",`${title}, ${x.certificate_no}, ${x.issue_date}`,a);
     const view=el("iframe","",a);view.hidden=true;view.title="Preview";
-    const open=el("a","Fur PDF-ka oo hubi",a);open.target="_blank";open.hidden=true;
-    const btn=el("button","Saxiix",a);btn.disabled=true;
-    file.onchange=()=>{const f=file.files[0];btn.disabled=!f;view.hidden=open.hidden=!f;
-      if(f)view.src=open.href=URL.createObjectURL(f);};
+    const prev=el("button","Hubi PDF-ka",a);
+    const open=el("a","Fur PDF-ka (shaashad buuxda)",a);open.target="_blank";open.hidden=true;open.style.cssText="display:block;margin-top:8px";
+    const btn=el("button","Saxiix",a);btn.disabled=true;let pdf=null;
+    prev.onclick=async()=>{
+      try{
+        const assets=await GAAWOW_CERT.loadAssets(photoUrl(S.photo_url),kind);
+        pdf=GAAWOW_CERT.build({kind,name:x.student_name_snapshot,title,certificate_no:x.certificate_no,verify_code:x.verify_code,
+          issue_date:L.issue_date||x.issue_date,expiry_date:x.expiry_date,seminar_date:x.seminar_date,venue:x.venue,
+          student_code:L.student_id||S.student_id,course_code:L.course_code,date_started:L.date_started||enr.start_date,
+          date_completed:L.date_completed,grade:L.grade,body:L.letter_body,academic_head:L.academic_head_name,
+          registrar:x.registrar_name,director:L.director_name,certificate_uuid:x.id},assets);
+        const u=URL.createObjectURL(new Blob([pdf.bytes],{type:"application/pdf"}));view.src=open.href=u;view.hidden=false;open.hidden=false;
+        btn.disabled=false;
+      }catch(e){alert(e.message);}
+    };
     btn.onclick=async()=>{
-      if(!confirm(`Ma hubisay PDF-ka? Saxiix shahaadada ${x.certificate_no} ee ${x.student_name_snapshot}?`))return;
+      if(!pdf||!confirm(`Ma hubisay PDF-ka? Saxiix shahaadada ${x.certificate_no} ee ${x.student_name_snapshot}?`))return;
       btn.disabled=true;
-      try{await call({action:"sign",source_type:type,source_id:x.id,pdf:file.files[0]});await load();}
+      try{await call({action:"sign",source_type:type,source_id:x.id,pdf:new File([pdf.bytes],pdf.filename,{type:"application/pdf"})});await load();}
       catch(e){alert(e.message);btn.disabled=false;}
     };
   }
@@ -64,6 +92,9 @@ async function load(){
     const a=el("article","",list);
     el("strong",g.snapshot.name,a);el("div",`${g.certificate_no}, la saxiixay ${g.signed_at.slice(0,10)}`,a);
     if(revoked.has(g.id)){el("div","Waa la laalay",a);continue;}
+    el("button","Soo deji PDF",a).onclick=async()=>{
+      try{const r=await call({action:"download",signature_id:g.id});window.open(r.url,"_blank");}catch(e){alert(e.message);}
+    };
     el("button","Laal",a).onclick=async()=>{
       const reason=prompt("Sababta laalidda (ugu yaraan 5 xaraf):");if(!reason)return;
       try{await call({action:"revoke",signature_id:g.id,reason});await load();}catch(e){alert(e.message);}
