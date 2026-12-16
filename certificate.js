@@ -1004,7 +1004,7 @@ async function drawQR(ctx, code) {
 
 const CLEARANCE_RPC = "gaawow_student_financially_cleared";
 const CLEARANCE_SCOPE = "certificates";
-const CLEARANCE_REQUIRED_TYPES = ["certificate", "diploma", "authentication_letter"];
+const CLEARANCE_REQUIRED_TYPES = ["certificate", "diploma", "training", "authentication_letter"];
 const CLEARANCE_BUTTONS = ["generateBtn", "saveBtn", "pngBtn", "pdfBtn", "printBtn"];
 
 let clearanceToken = 0;
@@ -1311,12 +1311,13 @@ async function renderCertificate() {
 
 /* The database only accepts these certificate_type values
    (constraint certificates_certificate_type_check). */
-const CERTIFICATE_TYPES = ["certificate", "diploma", "authentication_letter"];
+const CERTIFICATE_TYPES = ["certificate", "diploma", "training", "authentication_letter"];
 
 function normalizeCertificateType(value) {
   const v = String(value || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
   if (CERTIFICATE_TYPES.includes(v)) return v;
   if (v.includes("diploma")) return "diploma";
+  if (v.includes("training")) return "training";
   if (v.includes("auth")) return "authentication_letter";
   return "certificate";   // "Certificate of Completion" and anything else
 }
