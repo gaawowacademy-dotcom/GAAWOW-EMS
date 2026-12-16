@@ -102,7 +102,10 @@
     text(d, FOOT, W / 2, H - h / 2 + 1.2, 8.2, "helvetica", "normal", [255, 255, 255], { cs: .1 });
   }
   function sigBlock(d, cx, y, assets, name, title, org, withImg) {
-    if (withImg && assets && assets.signature) d.addImage(assets.signature, "PNG", cx - 19, y - 17, 38, 15);
+    if (withImg && assets && assets.signature) {
+      var ip = d.getImageProperties(assets.signature), sc = Math.min(38 / ip.width, 14 / ip.height), iw = ip.width * sc, ih = ip.height * sc;
+      d.addImage(assets.signature, "PNG", cx - iw / 2, y - 1 - ih, iw, ih);
+    }
     col(d, NAVY, "draw"); d.setLineWidth(.35); d.line(cx - 30, y, cx + 30, y);
     text(d, name, cx, y + 5, 9.6, "times", "bold", NAVY);
     text(d, title, cx, y + 9.4, 8, "times", "bold", GOLDTXT);
@@ -235,10 +238,10 @@
     var body = rec.body || "This letter confirms that the person named above is recorded in the GAAWOW Academy student records for the programme shown. The details were taken from the Academy's records on the date of issue. Use the QR code or verification code on this letter to check it online. Its current status is shown only by the online check.";
     lines(d, [body], M + 5, 188, 9, "helvetica", "normal", INK, 4.3, W - 2 * M - 10);
     tab(210, "OFFICIAL AUTHENTICATION"); box(M, 219, W - 2 * M, 29);
-    sigBlock(d, 44, 238, A, rec.director || DIRECTOR.name, "FOUNDER & DIRECTOR", "", true);
+    sigBlock(d, 44, 236, A, rec.director || DIRECTOR.name, "FOUNDER & DIRECTOR", "", true);
     col(d, GOLD, "draw"); d.setLineDashPattern([1.6, 1.2], 0); d.roundedRect(80, 223, 50, 17, 1.5, 1.5, "S"); d.setLineDashPattern([], 0);
     text(d, "OFFICIAL GAAWOW ACADEMY", 105, 230, 6.4, "helvetica", "bold", BLUE); text(d, "STAMP HERE", 105, 234, 6.4, "helvetica", "bold", BLUE);
-    sigBlock(d, 166, 238, A, rec.academic_head || DEFAULT_REGISTRAR, "AWARDING AUTHORITY", "", false);
+    sigBlock(d, 166, 236, A, rec.academic_head || DEFAULT_REGISTRAR, "AWARDING AUTHORITY", "", false);
     tab(250, "VERIFICATION"); box(M, 259, W - 2 * M, 25);
     qr(d, url, 16, 261, 21);
     field(44, 263, 92, "Verification Code", rec.verify_code);
