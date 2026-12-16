@@ -56,6 +56,22 @@ async function load(){
     db.from("enrollments").select("student_id,course_id,start_date").in("student_id",ids)]):[{data:[]},{data:[]}];
   const stu=Object.fromEntries((st.data||[]).map(x=>[x.id,x]));
   list.textContent="";
+  const ks=await db.from("certificate_signing_keys").select("key_id").eq("status","active").maybeSingle();
+  const kb=el("article","",list);
+  if(!ks.data){
+    el("strong","Saxiixa dijitaalka ah weli ma diyaar aha.",kb);
+    el("div","Riix mar keliya si loo abuuro furaha saxiixa. Furaha qarsoon waa la kaydiyaa, cidna ma arki karto.",kb);
+    el("button","Samee furaha saxiixa",kb).onclick=async()=>{
+      try{await call({action:"setup_key"});await load();}catch(e){alert(e.message);}
+    };
+    msg.textContent="Marka hore samee furaha saxiixa.";
+    return;
+  }
+  el("div","Furaha saxiixa: "+ks.data.key_id,kb);
+  el("button","Beddel furaha (rotation)",kb).onclick=async()=>{
+    if(!confirm("Furaha cusub ayaa la abuuri doonaa. Saxiixyadii hore weli way sax yihiin. Sii wad?"))return;
+    try{await call({action:"setup_key",rotate:"1"});await load();}catch(e){alert(e.message);}
+  };
   msg.textContent=`Sugaya saxiix: ${pending.length}. La saxiixay: ${sigs.length}. La laalay: ${revs.length}.`;
   for(const [type,x] of pending){
     const kind=GAAWOW_CERT.kindFor(type,x), S=stu[x.student_id]||{}, L=letters.find(l=>l.certificate_id===x.id)||{};
