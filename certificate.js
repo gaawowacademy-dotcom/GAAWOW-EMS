@@ -108,22 +108,22 @@ const LAYOUT_V10 = {
   fieldX: 122,
   fieldSize: 12,
   fieldMaxWidth: 205,
-  studentIdY: 483,
-  certificateIdY: 540,
-  courseY: 595,
-  dateStartedY: 652,
-  dateCompletedY: 709,
-  dateIssuedY: 766,
+  studentIdY: 486,
+  certificateIdY: 543,
+  courseY: 598,
+  dateStartedY: 655,
+  dateCompletedY: 712,
+  dateIssuedY: 769,
 
   // status pill (next to the STATUS label)
   pill: { x: 205, y: 786, w: 125, h: 28, r: 5 },
 
   // centre block
   centerX: 810,
-  nameY: 503,
+  nameY: 513,
   nameSize: 58,
   nameMaxWidth: 660,
-  courseMainY: 614,
+  courseMainY: 618,
   courseMainSize: 26,
   courseMainMaxWidth: 650,
 
