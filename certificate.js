@@ -106,7 +106,7 @@ const LAYOUT_V9 = {
 const LAYOUT_V10 = {
   // values sit just under each label, above its gold line
   fieldX: 122,
-  fieldSize: 13,
+  fieldSize: 12,
   fieldMaxWidth: 205,
   studentIdY: 483,
   certificateIdY: 540,
@@ -120,23 +120,23 @@ const LAYOUT_V10 = {
 
   // centre block
   centerX: 810,
-  nameY: 500,
-  nameSize: 62,
+  nameY: 503,
+  nameSize: 58,
   nameMaxWidth: 660,
-  courseMainY: 620,
-  courseMainSize: 29,
+  courseMainY: 614,
+  courseMainSize: 26,
   courseMainMaxWidth: 650,
 
   // student photo (gold ring, cut by the ribbon)
   photo: { cx: 204, cy: 296, r: 107, cutY: 376, x: 97, y: 189, w: 214, h: 214 },
 
   // QR inside the gold frame above VERIFY CERTIFICATE
-  qr: { x: 1291, y: 406, size: 150 },
+  qr: { x: 1296, y: 410, size: 140 },
 
   // signatures
   directorX: 510,
   academicHeadX: 1080,
-  signatureY: 808,
+  signatureY: 806,
   signatureSize: 27,
   directorMaxWidth: 250,
   academicHeadMaxWidth: 230,
