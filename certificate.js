@@ -1,8 +1,8 @@
 /* =========================================================
    GAAWOW EMS
-   CERTIFICATE GENERATOR V9.3
+   CERTIFICATE GENERATOR V10
    CLEAN-TEMPLATE / DATABASE-SAFE
-   + Template dropdown (choose which certificate design to use)
+   + Template dropdown (V10 default, V9 still available)
    + Editable design colours (name / course colour, info text colour)
    + Financial clearance gate (gaawow_student_financially_cleared)
 
@@ -23,7 +23,8 @@ const supabaseClient = window.supabase.createClient(
 const VERIFY_BASE_URL = "";
 
 /* Footer + signature defaults (director / academic head can also be typed
-   in the form fields directorName / academicHeadName). */
+   in the form fields directorName / academicHeadName).
+   NOTE: the V10 template already has the footer printed on it. */
 const CONTACT = {
   address: "Burhakaba, Bay, Somalia",
   phones: ["+252 615 228 824", "+252 625 228 824"]
@@ -93,7 +94,56 @@ const LAYOUT_V9 = {
   phoneX: 437,
   phoneY1: 987,
   phoneY2: 1005,
-  phoneMaxWidth: 185
+  phoneMaxWidth: 185,
+
+  drawFooter: true,
+  drawSignatures: true
+};
+
+/* Layout of the V10 template (certificate-template-v10.png).
+   Footer (address / phones / email) is already printed on the image,
+   so drawFooter is false. */
+const LAYOUT_V10 = {
+  // values sit just under each label, above its gold line
+  fieldX: 122,
+  fieldSize: 13,
+  fieldMaxWidth: 205,
+  studentIdY: 483,
+  certificateIdY: 540,
+  courseY: 595,
+  dateStartedY: 652,
+  dateCompletedY: 709,
+  dateIssuedY: 766,
+
+  // status pill (next to the STATUS label)
+  pill: { x: 205, y: 786, w: 125, h: 28, r: 5 },
+
+  // centre block
+  centerX: 810,
+  nameY: 500,
+  nameSize: 62,
+  nameMaxWidth: 660,
+  courseMainY: 620,
+  courseMainSize: 29,
+  courseMainMaxWidth: 650,
+
+  // student photo (gold ring, cut by the ribbon)
+  photo: { cx: 204, cy: 296, r: 107, cutY: 376, x: 97, y: 189, w: 214, h: 214 },
+
+  // QR inside the gold frame above VERIFY CERTIFICATE
+  qr: { x: 1291, y: 406, size: 150 },
+
+  // signatures
+  directorX: 510,
+  academicHeadX: 1080,
+  signatureY: 808,
+  signatureSize: 27,
+  directorMaxWidth: 250,
+  academicHeadMaxWidth: 230,
+
+  // footer is already printed on the V10 template
+  drawFooter: false,
+  drawSignatures: true
 };
 
 /* =========================================================
@@ -103,11 +153,17 @@ const LAYOUT_V9 = {
    1. Upload the PNG (1536 x 1024, clean: no student values printed on it)
       next to certificate.html.
    2. Add one entry below. If the new design has the same field positions
-      as V9, use  layout: LAYOUT_V9.
+      as V10, use  layout: LAYOUT_V10.
       If a few positions differ, override only those, e.g.
-        layout: { ...LAYOUT_V9, nameY: 540, qr: { x: 1280, y: 420, size: 160 } }
+        layout: { ...LAYOUT_V10, nameY: 490, qr: { x: 1280, y: 400, size: 150 } }
    ========================================================= */
 const TEMPLATES = [
+  {
+    key: "official_v10",
+    label: "GAAWOW Official Certificate (V10)",
+    files: ["./certificate-template-v10.png"],
+    layout: LAYOUT_V10
+  },
   {
     key: "official_v9",
     label: "GAAWOW Official Certificate (V9)",
@@ -119,19 +175,11 @@ const TEMPLATES = [
     ],
     layout: LAYOUT_V9
   }
-  /* Example (uncomment after uploading the image):
-  ,{
-    key: "diploma_v1",
-    label: "GAAWOW Diploma",
-    files: ["./diploma-template-v1.png"],
-    layout: LAYOUT_V9
-  }
-  */
 ];
 
 let currentTemplate = TEMPLATES[0];
 let LAYOUT = currentTemplate.layout;
-let loadedTemplateName = "certificate-template-v9.png";
+let loadedTemplateName = "certificate-template-v10.png";
 
 const STATUS_STYLES = {
   valid:     { text: "VALID",     color: "#166534", border: "#1D8B33" },
@@ -742,7 +790,8 @@ function drawField(ctx, text, baselineY) {
     size: LAYOUT.fieldSize,
     family: SANS,
     color: inkColor(),
-    maxWidth: LAYOUT.fieldMaxWidth
+    maxWidth: LAYOUT.fieldMaxWidth,
+    minSize: 9
   });
 }
 
@@ -759,7 +808,7 @@ function drawStatusPill(ctx, statusValue) {
   ctx.stroke();
 
   drawText(ctx, style.text, p.x + p.w / 2, p.y + p.h / 2 + 6, {
-    size: 18,
+    size: 16,
     family: SANS,
     color: style.color,
     weight: "700",
@@ -1206,7 +1255,7 @@ async function renderCertificate() {
     color: NAVY,
     align: "center",
     maxWidth: LAYOUT.nameMaxWidth,
-    minSize: 34
+    minSize: 30
   });
 
   /* Course name */
@@ -1217,65 +1266,58 @@ async function renderCertificate() {
     weight: "700",
     align: "center",
     maxWidth: LAYOUT.courseMainMaxWidth,
-    minSize: 20
+    minSize: 18
   });
 
   /* ---------------- OFFICIAL DIGITAL SIGNATURES ---------------- */
 
-  const directorSignatureName =
-    valueOf("directorName", DEFAULT_DIRECTOR);
+  if (LAYOUT.drawSignatures !== false) {
+    const directorSignatureName =
+      valueOf("directorName", DEFAULT_DIRECTOR);
 
-  const academicHeadSignatureName =
-    valueOf("academicHeadName", DEFAULT_ACADEMIC_HEAD);
+    const academicHeadSignatureName =
+      valueOf("academicHeadName", DEFAULT_ACADEMIC_HEAD);
 
-  /* Founder & Director signature */
-  drawText(
-    ctx,
-    directorSignatureName,
-    LAYOUT.directorX,
-    LAYOUT.signatureY,
-    {
-      size: 36,
+    /* Founder & Director signature */
+    drawText(ctx, directorSignatureName, LAYOUT.directorX, LAYOUT.signatureY, {
+      size: LAYOUT.signatureSize || 36,
       family: SCRIPT,
       color: NAVY,
       weight: "400",
       align: "center",
       maxWidth: LAYOUT.directorMaxWidth,
-      minSize: 20
-    }
-  );
+      minSize: 18
+    });
 
-  /* Academic Head signature */
-  drawText(
-    ctx,
-    academicHeadSignatureName,
-    LAYOUT.academicHeadX,
-    LAYOUT.signatureY,
-    {
-      size: 36,
+    /* Academic Head signature */
+    drawText(ctx, academicHeadSignatureName, LAYOUT.academicHeadX, LAYOUT.signatureY, {
+      size: LAYOUT.signatureSize || 36,
       family: SCRIPT,
       color: NAVY,
       weight: "400",
       align: "center",
       maxWidth: LAYOUT.academicHeadMaxWidth,
-      minSize: 20
-    }
-  );
+      minSize: 18
+    });
+  }
 
-  /* Footer contact (white on the navy bar) */
-  drawText(ctx, CONTACT.address, LAYOUT.addressX, LAYOUT.addressY, {
-    size: LAYOUT.footerSize, family: SANS, color: "#ffffff",
-    maxWidth: LAYOUT.addressMaxWidth
-  });
-  drawText(ctx, CONTACT.phones[0], LAYOUT.phoneX, LAYOUT.phoneY1, {
-    size: LAYOUT.footerSize, family: SANS, color: "#ffffff",
-    maxWidth: LAYOUT.phoneMaxWidth
-  });
-  if (CONTACT.phones[1]) {
-    drawText(ctx, CONTACT.phones[1], LAYOUT.phoneX, LAYOUT.phoneY2, {
+  /* Footer contact (white on the navy bar) — only for templates that do
+     not already have the footer printed on the image (V9). */
+  if (LAYOUT.drawFooter !== false) {
+    drawText(ctx, CONTACT.address, LAYOUT.addressX, LAYOUT.addressY, {
+      size: LAYOUT.footerSize, family: SANS, color: "#ffffff",
+      maxWidth: LAYOUT.addressMaxWidth
+    });
+    drawText(ctx, CONTACT.phones[0], LAYOUT.phoneX, LAYOUT.phoneY1, {
       size: LAYOUT.footerSize, family: SANS, color: "#ffffff",
       maxWidth: LAYOUT.phoneMaxWidth
     });
+    if (CONTACT.phones[1]) {
+      drawText(ctx, CONTACT.phones[1], LAYOUT.phoneX, LAYOUT.phoneY2, {
+        size: LAYOUT.footerSize, family: SANS, color: "#ffffff",
+        maxWidth: LAYOUT.phoneMaxWidth
+      });
+    }
   }
 
   /* QR code */
