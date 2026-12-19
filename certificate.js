@@ -122,8 +122,8 @@ const LAYOUT_V10 = {
 
   // centre block
   centerX: 810,
-  nameY: 524,
-  nameSize: 60,
+  nameY: 507,
+  nameSize: 72,
   nameMaxWidth: 660,
   courseMainY: 625,
   courseMainSize: 26,
