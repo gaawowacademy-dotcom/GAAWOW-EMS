@@ -161,7 +161,7 @@ const TEMPLATES = [
   {
     key: "official_v10",
     label: "GAAWOW Official Certificate (V10)",
-    files: ["./certificate-template-v10.png"],
+    files: ["./certificate-template-v10.png", "./certificate-template-v10-1.png"],
     layout: LAYOUT_V10
   },
   {
