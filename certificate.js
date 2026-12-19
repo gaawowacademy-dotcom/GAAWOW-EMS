@@ -44,8 +44,10 @@ const SCALE = 2;
 const DEFAULT_NAVY = "#0A1A44";
 const DEFAULT_INK = "#111827";
 const SANS = "Arial, Helvetica, sans-serif";
-const SCRIPT = '"Great Vibes", "Snell Roundhand", cursive';
-const SERIF = '"Cinzel", Georgia, "Times New Roman", serif';
+const SCRIPT = '"Great Vibes", "Snell Roundhand", cursive';          // student name
+const SIGNATURE = '"Allura", "Great Vibes", "Snell Roundhand", cursive'; // signatures
+const SERIF = '"Cinzel", Georgia, "Times New Roman", serif';             // course title
+const INFO = '"Montserrat", Arial, Helvetica, sans-serif';               // info column + status
 
 /* Layout of the official V9 template (unchanged). */
 const LAYOUT_V9 = {
@@ -489,8 +491,11 @@ async function ensureFonts() {
   try {
     await Promise.all([
       document.fonts.load('400 78px "Great Vibes"', "Student Name"),
+      document.fonts.load('400 36px "Allura"', "Signature Name"),
+      document.fonts.load('800 40px "Cinzel"', "COURSE NAME"),
       document.fonts.load('700 40px "Cinzel"', "COURSE NAME"),
-      document.fonts.load('500 40px "Cinzel"', "COURSE NAME")
+      document.fonts.load('600 14px "Montserrat"', "GA-2026-000121"),
+      document.fonts.load('700 14px "Montserrat"', "VALID")
     ]);
     await document.fonts.ready;
   } catch (e) {
@@ -767,8 +772,12 @@ function fitSize(ctx, text, maxWidth, startSize, family, weight, minSize = 12) {
 function drawText(ctx, text, x, baselineY, opts) {
   const {
     size, family, color, weight = "400", align = "left",
-    maxWidth = null, minSize = 12
+    maxWidth = null, minSize = 12,
+    stroke = 0,            // extra thickness (px) for a bolder look
+    letterSpacing = 0      // px
   } = opts;
+
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${letterSpacing}px`;
 
   const finalSize = maxWidth
     ? fitSize(ctx, text, maxWidth, size, family, weight, minSize)
@@ -779,6 +788,17 @@ function drawText(ctx, text, x, baselineY, opts) {
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";
   ctx.fillText(text, x, baselineY);
+
+  if (stroke > 0) {
+    ctx.save();
+    ctx.lineWidth = stroke;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.strokeText(text, x, baselineY);
+    ctx.restore();
+  }
+
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
 }
 
 function valueOf(id, fallback = "") {
@@ -788,7 +808,8 @@ function valueOf(id, fallback = "") {
 function drawField(ctx, text, baselineY) {
   drawText(ctx, text || "—", LAYOUT.fieldX, baselineY, {
     size: LAYOUT.fieldSize,
-    family: SANS,
+    family: INFO,
+    weight: "600",
     color: inkColor(),
     maxWidth: LAYOUT.fieldMaxWidth,
     minSize: 9
@@ -808,8 +829,8 @@ function drawStatusPill(ctx, statusValue) {
   ctx.stroke();
 
   drawText(ctx, style.text, p.x + p.w / 2, p.y + p.h / 2 + 6, {
-    size: 16,
-    family: SANS,
+    size: 15,
+    family: INFO,
     color: style.color,
     weight: "700",
     align: "center",
@@ -1253,6 +1274,8 @@ async function renderCertificate() {
     size: LAYOUT.nameSize,
     family: SCRIPT,
     color: NAVY,
+    weight: "400",
+    stroke: 1.4,
     align: "center",
     maxWidth: LAYOUT.nameMaxWidth,
     minSize: 30
@@ -1263,7 +1286,8 @@ async function renderCertificate() {
     size: LAYOUT.courseMainSize,
     family: SERIF,
     color: NAVY,
-    weight: "700",
+    weight: "800",
+    letterSpacing: 1.2,
     align: "center",
     maxWidth: LAYOUT.courseMainMaxWidth,
     minSize: 18
@@ -1281,9 +1305,10 @@ async function renderCertificate() {
     /* Founder & Director signature */
     drawText(ctx, directorSignatureName, LAYOUT.directorX, LAYOUT.signatureY, {
       size: LAYOUT.signatureSize || 36,
-      family: SCRIPT,
+      family: SIGNATURE,
       color: NAVY,
       weight: "400",
+      stroke: 0.6,
       align: "center",
       maxWidth: LAYOUT.directorMaxWidth,
       minSize: 18
@@ -1292,9 +1317,10 @@ async function renderCertificate() {
     /* Academic Head signature */
     drawText(ctx, academicHeadSignatureName, LAYOUT.academicHeadX, LAYOUT.signatureY, {
       size: LAYOUT.signatureSize || 36,
-      family: SCRIPT,
+      family: SIGNATURE,
       color: NAVY,
       weight: "400",
+      stroke: 0.6,
       align: "center",
       maxWidth: LAYOUT.academicHeadMaxWidth,
       minSize: 18
