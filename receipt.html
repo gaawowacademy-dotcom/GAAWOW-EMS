@@ -11,7 +11,7 @@ body{margin:0;background:#f5f7fa;color:#1f2937;font-family:Arial,Helvetica,sans-
 .topbar{min-height:64px;background:linear-gradient(135deg,#0B1E63,#0B4DA2);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 22px;box-shadow:0 3px 10px rgba(0,0,0,.15)}
 .brand{display:flex;align-items:center;gap:12px}.brand img{width:42px;height:42px;object-fit:contain}.brand-title{font-size:19px;font-weight:800}.brand-subtitle{font-size:11px;opacity:.85}
 .back-btn{border:0;background:rgba(255,255,255,.12);color:#fff;padding:10px 15px;border-radius:8px;cursor:pointer;font-weight:700}
-.container{max-width:1450px;margin:auto;padding:22px}
+.container{max-width:1500px;margin:auto;padding:22px}
 .grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:20px;align-items:start}
 .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.06);overflow:hidden}
 .card-head{background:linear-gradient(135deg,#0B1E63,#0B4DA2);color:#fff;padding:15px 17px;font-weight:800}
@@ -27,7 +27,7 @@ input:focus,select:focus,textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 2p
 .message{display:none;margin:0 0 14px;padding:11px;border-radius:7px;font-size:12px;font-weight:700}.message.success{display:block;background:#dcfce7;color:#166534}.message.error{display:block;background:#fee2e2;color:#991b1b}.message.info{display:block;background:#dbeafe;color:#1e40af}
 .preview-card{background:#111827;border-radius:12px;padding:14px;box-shadow:0 4px 18px rgba(0,0,0,.12)}
 .preview-wrap{width:100%;background:#fff;overflow:hidden;display:flex;justify-content:center}
-#receiptCanvas{width:100%;max-width:760px;height:auto;display:block}
+#receiptCanvas{width:100%;max-width:1100px;height:auto;display:block}
 .small-status{font-size:11px;color:#d1d5db;margin-top:9px}
 .help{font-size:10px;color:#6b7280;line-height:1.45;margin-top:4px}
 @media(max-width:1050px){.grid{grid-template-columns:1fr}.preview-card{order:-1}}
@@ -76,7 +76,7 @@ input:focus,select:focus,textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 2p
       </div>
     </section>
     <section class="preview-card">
-      <div class="preview-wrap"><canvas id="receiptCanvas" width="2480" height="3508"></canvas></div>
+      <div class="preview-wrap"><canvas id="receiptCanvas" width="3072" height="2048"></canvas></div>
       <div class="small-status" id="previewStatus">Loading...</div>
     </section>
   </div>
@@ -84,6 +84,21 @@ input:focus,select:focus,textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 2p
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="receipt.js?v=1"></script>
+<!-- receipts.js = shared landscape design engine; MUST be in the same folder -->
+<script src="receipts.js?v=2" onerror="window.__missing=(window.__missing||[]).concat('receipts.js')"></script>
+<script src="receipt.js?v=2" onerror="window.__missing=(window.__missing||[]).concat('receipt.js')"></script>
+<script>
+/* Diagnostics: if a file is missing or crashes, say so instead of staying on "Loading..." */
+(function(){
+  function show(t){var m=document.getElementById('message'),s=document.getElementById('previewStatus');
+    if(m){m.textContent=t;m.className='message error'} if(s)s.textContent='Failed to start.';}
+  window.addEventListener('error',function(e){if(document.getElementById('previewStatus').textContent==='Loading...')show('Script error: '+(e.message||'unknown'))});
+  window.addEventListener('load',function(){setTimeout(function(){
+    var st=document.getElementById('previewStatus');
+    if(window.__missing&&window.__missing.length)show('Faylasha lama helin (404): '+window.__missing.join(', ')+'. Ku upload isla galka receipt.html.');
+    else if(st&&st.textContent==='Loading...')show('Bogga ma bilaabmin. Hubi receipt.js iyo receipts.js, kadibna hard refresh.');
+  },4000)});
+})();
+</script>
 </body>
 </html>
