@@ -1610,6 +1610,32 @@
   // RECEIPT / INVOICE DATA (for receipts.js)
   // =====================================================
 
+  /* All successful payments of one invoice (plus the current one), oldest first.
+     Used by the receipt design to show the payment history table. */
+  function paymentHistory(invoiceId, currentId) {
+    if (!invoiceId) return [];
+
+    return S.payments
+      .filter(x =>
+        String(x.invoice_id) === String(invoiceId) &&
+        (
+          String(x.status || "").toLowerCase() === "successful" ||
+          String(x.id) === String(currentId)
+        )
+      )
+      .sort((x, y) =>
+        String(x.paid_at || x.created_at).localeCompare(String(y.paid_at || y.created_at))
+      )
+      .map(x => ({
+        date: x.paid_at || x.created_at,
+        method: x.payment_method || "",
+        reference: x.transaction_reference || "",
+        receipt_no: x.receipt_number || "",
+        amount: Number(x.amount || 0),
+        current: String(x.id) === String(currentId)
+      }));
+  }
+
   function paymentReceiptData(p) {
     const successful = String(p.status).toLowerCase() === "successful";
     const official = successful && !!p.receipt_number;
@@ -1631,6 +1657,7 @@
       invoice_number: i?.invoice_number || "No invoice linked",
       invoice_amount: i ? Number(i.amount || 0) : null,
       invoice_paid: i ? Number(i.paid_amount || 0) : null,
+      history: i ? paymentHistory(i.id, p.id) : [],
       reviewed_by: m.reviewed_by_name || "",
       currency: p.currency || "USD",
       amount: Number(p.amount || 0),
@@ -1658,6 +1685,7 @@
       paid_amount: Number(i.paid_amount || 0),
       balance: balance(i),
       status: i.status,
+      history: paymentHistory(i.id, null),
       finance_manager_name: S.profile?.full_name || "",
       payer_name: s?.full_name || ""
     };
