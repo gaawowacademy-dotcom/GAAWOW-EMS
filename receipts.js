@@ -19,6 +19,9 @@
   const SCRIPT = '"Great Vibes", "Snell Roundhand", cursive';
   const FONT_CSS = "https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Great+Vibes&family=Montserrat:wght@500;600;700;800&display=swap";
 
+  const DEFAULT_DIRECTOR = "Dr. Osmaan Mohamed Ibraahin";
+  const autoRef = d => "REF-" + String(d.receipt_number || d.payment_reference || d.invoice_number || "").replace(/[^A-Za-z0-9]/g, "").slice(-10).toUpperCase();
+
   let logoPromise = null, jsPdfPromise = null;
 
   /* ---------- helpers ---------- */
@@ -95,7 +98,12 @@
   function gold(ctx, x0, y0, x1, y1) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#9A7412"); g.addColorStop(.35, "#F2D472"); g.addColorStop(.6, "#D4AF37"); g.addColorStop(1, "#8A650E"); return g; }
   function wrap(ctx, text, maxW, font) { ctx.font = font; const out = []; let cur = ""; for (const w of String(text).split(/\s+/)) { const t = cur ? `${cur} ${w}` : w; if (ctx.measureText(t).width <= maxW) cur = t; else { if (cur) out.push(cur); cur = w; } } if (cur) out.push(cur); return out; }
 
-  /* ---------- models ---------- */
+  /* ---------- models (official receipt = invoice + payment) ---------- */
+  function historyRows(d, cur, officialNo) {
+    const h = Array.isArray(d.history) ? d.history : [];
+    const rows = h.map(x => ({ date: fdate(x.date), method: x.method || "—", ref: x.reference || (x.receipt_no ? "REF-" + String(x.receipt_no).replace(/[^A-Za-z0-9]/g, "").slice(-10).toUpperCase() : "—"), rno: x.receipt_no || "—", amount: money(x.amount, cur), current: !!x.current }));
+    return rows;
+  }
   function paymentModel(d) {
     const cur = d.currency || "USD";
     const status = String(d.status || "").toLowerCase();
@@ -107,19 +115,25 @@
     let stamp;
     if (official) stamp = hasInv ? (bal <= 0 ? { t: "PAID IN FULL", c: "#166534" } : { t: "PARTIAL PAYMENT", c: "#B45309" }) : { t: "PAID", c: "#166534" };
     else stamp = { t: (status || "pending").toUpperCase(), c: status === "pending" ? "#B45309" : "#B91C1C" };
+    let rows = historyRows(d, cur);
+    if (!rows.length) rows = [{ date: fdate(d.payment_date), method: d.payment_method || "—", ref: d.transaction_reference || "—", rno: official ? d.receipt_number : "—", amount: money(amount, cur), current: true }];
+    const ref = d.transaction_reference || d.payment_reference || autoRef(d);
+    const summary = [];
+    if (hasInv) { summary.push(["Amount Required", money(total, cur), INK]); summary.push(["Total Paid to Date", money(paid, cur), "#166534"]); }
+    summary.push([official ? "This Payment" : "Payment Amount", money(amount, cur), NAVY, true]);
+    if (hasInv) summary.push(["Remaining (Lagarawo)", money(bal, cur), bal > 0 ? "#B91C1C" : "#166534", false, true]);
     return {
-      title: official ? "OFFICIAL RECEIPT" : "PAYMENT RECORD",
-      subtitle: official ? "RASIIDKA LACAG-BIXINTA" : "XOGTA LACAG-BIXINTA",
-      numLabel: official ? "RECEIPT NO" : "REFERENCE", num: official ? d.receipt_number : (d.payment_reference || "—"),
-      date: d.payment_date, partyLabel: "RECEIVED FROM", party: d.student_name,
-      rows: [["STUDENT ID", d.student_id_number || "—"], ["RECEIPT NO", official ? d.receipt_number : (d.payment_reference || "—")], ["INVOICE NO", d.invoice_number || "—"],
-             ["PAYMENT METHOD", d.payment_method || "—"], ["REFERENCE", d.transaction_reference || "—"], ["DATE", fdate(d.payment_date)]],
-      sumLead: "the sum of", words: `${words(amount)} ${cur === "USD" ? "US dollars" : cur} only`,
-      descLead: "being payment for", desc: d.description || "Payment received",
-      boxLabel: official ? "AMOUNT RECEIVED" : "AMOUNT", boxAmount: money(amount, cur),
-      summary: hasInv ? [["Invoice Total", money(total, cur), INK], ["Paid to Date", money(paid, cur), INK], ["Balance Due", money(bal, cur), bal > 0 ? "#B91C1C" : "#166534"]] : [],
-      stamp, note: d.notes || "",
-      sigLeft: d.finance_manager_name || d.reviewed_by || "", leftLabel: "RECEIVED BY", rightLabel: "PAYER", rightName: d.payer_name || d.student_name || "",
+      title: official ? "OFFICIAL RECEIPT" : "PAYMENT RECORD", subtitle: official ? "RASIIDKA LACAG-BIXINTA" : "XOGTA LACAG-BIXINTA",
+      num: official ? d.receipt_number : (d.payment_reference || "—"), numLabel: official ? "RECEIPT NO" : "REFERENCE",
+      boxes: [
+        { label: "RECEIVED FROM", name: d.student_name || "—", lines: [["Student ID", d.student_id_number || "—"], ["Phone", d.payer_phone || "—"]] },
+        { label: "INVOICE DETAILS", lines: [["Invoice No", d.invoice_number || "—"], ["For", d.description || "Payment received"], ["Institution", d.institution_name || "—"]] },
+        { label: "PAYMENT DETAILS", lines: [["Date", fdate(d.payment_date)], ["Method", d.payment_method || "—"], ["Reference", ref]] }
+      ],
+      tableTitle: "PAYMENT HISTORY — THIS INVOICE", rows, summaryTitle: "ACCOUNT SUMMARY", summary,
+      banner: { l1: official ? "AMOUNT RECEIVED" : "AMOUNT", a1: money(amount, cur), l2: hasInv ? "REMAINING (LAGARAWO)" : "", a2: hasInv ? (bal > 0 ? money(bal, cur) : "CLEARED ✓") : "", c2: bal > 0 ? "#B91C1C" : "#166534", words: `${words(amount)} ${cur === "USD" ? "US dollars" : cur} only` },
+      stamp, note: d.notes || "", sigLeft: d.director_name || DEFAULT_DIRECTOR, leftLabel: "FOUNDER & DIRECTOR", leftSub: d.finance_manager_name ? `Processed by: ${d.finance_manager_name}` : "Gaawow Academy",
+      sigRight: d.payer_name || d.student_name || "", rightLabel: "STUDENT / PAYER", rightName: "Gaawow Academy Student",
       institution: d.institution_name || "Gaawow Academy"
     };
   }
@@ -128,126 +142,145 @@
     const bal = d.balance !== undefined ? Number(d.balance) : Math.max(0, amount - paid);
     const st = String(d.status || "").toLowerCase();
     const stamp = bal <= 0 || st === "paid" ? { t: "PAID", c: "#166534" } : paid > 0 ? { t: "PARTIAL", c: "#B45309" } : { t: "UNPAID", c: "#B91C1C" };
+    let rows = historyRows(d, cur);
+    if (!rows.length) rows = [{ date: "—", method: "No payments yet", ref: "—", rno: "—", amount: money(0, cur), current: false }];
     return {
-      title: "INVOICE", subtitle: "FAATUURADDA LACAGTA", numLabel: "INVOICE NO", num: d.invoice_number || "—", date: d.issue_date,
-      partyLabel: "BILLED TO", party: d.student_name,
-      rows: [["STUDENT ID", d.student_id_number || "—"], ["INVOICE NO", d.invoice_number || "—"], ["INSTITUTION", d.institution_name || "—"],
-             ["ISSUE DATE", fdate(d.issue_date)], ["DUE DATE", fdate(d.due_date)], ["STATUS", String(d.status || "—").toUpperCase()]],
-      sumLead: "amount due", words: `${words(bal)} ${cur === "USD" ? "US dollars" : cur} only`,
-      descLead: "for", desc: d.description || "Education fees",
-      boxLabel: "BALANCE DUE", boxAmount: money(bal, cur),
-      summary: [["Invoice Total", money(amount, cur), INK], ["Paid to Date", money(paid, cur), "#166534"], ["Balance Due", money(bal, cur), bal > 0 ? "#B91C1C" : "#166534"]],
-      stamp, note: d.notes || "",
-      sigLeft: d.finance_manager_name || "", leftLabel: "ISSUED BY", rightLabel: "STUDENT / PARENT", rightName: d.payer_name || d.student_name || "",
+      title: "INVOICE", subtitle: "FAATUURADDA LACAGTA", num: d.invoice_number || "—", numLabel: "INVOICE NO",
+      boxes: [
+        { label: "BILLED TO", name: d.student_name || "—", lines: [["Student ID", d.student_id_number || "—"], ["Institution", d.institution_name || "—"]] },
+        { label: "INVOICE DETAILS", lines: [["Invoice No", d.invoice_number || "—"], ["For", d.description || "Education fees"], ["Status", String(d.status || "—").toUpperCase()]] },
+        { label: "DATES", lines: [["Issued", fdate(d.issue_date)], ["Due", fdate(d.due_date)], ["Currency", cur]] }
+      ],
+      tableTitle: "PAYMENTS RECEIVED", rows, summaryTitle: "ACCOUNT SUMMARY",
+      summary: [["Amount Required", money(amount, cur), INK], ["Total Paid to Date", money(paid, cur), "#166534"], ["Remaining (Lagarawo)", money(bal, cur), bal > 0 ? "#B91C1C" : "#166534", true, true]],
+      banner: { l1: "TOTAL PAID", a1: money(paid, cur), l2: "REMAINING (LAGARAWO)", a2: bal > 0 ? money(bal, cur) : "CLEARED ✓", c2: bal > 0 ? "#B91C1C" : "#166534", words: `${words(bal)} ${cur === "USD" ? "US dollars" : cur} still due` },
+      stamp, note: d.notes || "", sigLeft: d.director_name || DEFAULT_DIRECTOR, leftLabel: "FOUNDER & DIRECTOR", leftSub: d.finance_manager_name ? `Issued by: ${d.finance_manager_name}` : "Gaawow Academy",
+      sigRight: d.payer_name || d.student_name || "", rightLabel: "STUDENT / PARENT", rightName: "Gaawow Academy Student",
       institution: d.institution_name || "Gaawow Academy"
     };
   }
 
-  /* ---------- draw (landscape, same look as the certificate) ---------- */
-  function swoosh(ctx, flip) {
-    ctx.save();
-    if (flip) { ctx.translate(W, H - 74); ctx.rotate(Math.PI); }
-    ctx.scale(0.6, 0.6);
-    const nv = ctx.createLinearGradient(0, 0, 520, 340); nv.addColorStop(0, "#0A1A44"); nv.addColorStop(1, "#0B3A8C");
-    ctx.fillStyle = nv; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(430, 0); ctx.quadraticCurveTo(150, 70, 0, 330); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = gold(ctx, 0, 0, 440, 330); ctx.beginPath(); ctx.moveTo(430, 0); ctx.lineTo(500, 0); ctx.quadraticCurveTo(200, 80, 0, 395); ctx.lineTo(0, 330); ctx.quadraticCurveTo(150, 70, 430, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = gold(ctx, 0, 0, 440, 330); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(520, 0); ctx.quadraticCurveTo(225, 95, 0, 425); ctx.stroke();
-    ctx.restore();
-  }
-  function star(ctx, x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); for (let i = 0; i < 10; i++) { const rr2 = i % 2 ? r * .45 : r, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(x + rr2 * Math.cos(a), y + rr2 * Math.sin(a)); } ctx.closePath(); ctx.fill(); }
+  /* ---------- draw: formal landscape receipt ---------- */
   function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
 
   function draw(ctx, m, logo) {
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.globalAlpha = 0.07;
-    if (logo) ctx.drawImage(logo, 780 - 250, 512 - 250, 500, 500);
+    ctx.save(); ctx.globalAlpha = 0.04; if (logo) ctx.drawImage(logo, 780 - 260, 560 - 260, 520, 520); ctx.restore();
+
+    /* header band */
+    const hg = ctx.createLinearGradient(0, 0, W, 0); hg.addColorStop(0, "#0A1A44"); hg.addColorStop(1, "#0B3A8C");
+    ctx.fillStyle = hg; ctx.fillRect(0, 0, W, 168);
+    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(0, 168, W, 6);
+    ctx.fillStyle = gold(ctx, 900, 0, 1100, 168); ctx.globalAlpha = .9;
+    ctx.beginPath(); ctx.moveTo(1010, 0); ctx.lineTo(1040, 0); ctx.lineTo(950, 168); ctx.lineTo(920, 168); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(1070, 0); ctx.lineTo(1082, 0); ctx.lineTo(992, 168); ctx.lineTo(980, 168); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.save(); ctx.beginPath(); ctx.arc(112, 84, 58, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = gold(ctx, 54, 26, 170, 142); ctx.stroke(); ctx.clip();
+    if (logo) ctx.drawImage(logo, 58, 30, 108, 108); else T(ctx, "G", 112, 118, { size: 84, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
     ctx.restore();
-    swoosh(ctx, false); swoosh(ctx, true);
+    T(ctx, "GAAWOW ACADEMY", 192, 76, { size: 48, family: SERIF, color: "#fff", weight: "800", ls: 1.5, maxWidth: 600 });
+    T(ctx, "Ilayska Aqoonta iyo Xirfadda", 194, 110, { size: 23, color: "#F2D472", weight: "700", maxWidth: 520 });
+    T(ctx, m.institution, 194, 140, { size: 17, color: "#C9D4F2", weight: "500", maxWidth: 520 });
+    T(ctx, m.title, W - 50, 74, { size: 50, family: SERIF, color: "#fff", weight: "800", align: "right", ls: 2, maxWidth: 480, min: 24 });
+    T(ctx, m.subtitle, W - 50, 106, { size: 19, color: "#F2D472", weight: "700", align: "right", ls: 3, maxWidth: 420, min: 11 });
+    T(ctx, `${m.numLabel}:  ${m.num}`, W - 50, 144, { size: 22, color: "#fff", weight: "800", align: "right", maxWidth: 520, min: 12 });
 
-    /* footer bar */
-    const fb = ctx.createLinearGradient(0, 0, W, 0); fb.addColorStop(0, "#0A1A44"); fb.addColorStop(1, "#0B3A8C");
-    ctx.fillStyle = fb; ctx.fillRect(0, H - 70, W, 70); ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(0, H - 74, W, 5);
-    T(ctx, `📍 ${CONTACT.address}`, 90, H - 28, { size: 20, color: "#fff", maxWidth: 380 });
-    T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2, H - 28, { size: 20, color: "#fff", align: "center", maxWidth: 480 });
-    T(ctx, `✉ ${CONTACT.email}`, W - 90, H - 28, { size: 20, color: "#fff", align: "right", maxWidth: 380 });
-    ctx.lineWidth = 4; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(10, 10, W - 20, H - 20);
-
-    /* logo + academy name */
-    ctx.save(); ctx.beginPath(); ctx.arc(440, 112, 76, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = gold(ctx, 360, 40, 520, 190); ctx.stroke(); ctx.clip();
-    if (logo) ctx.drawImage(logo, 376, 48, 128, 128); else T(ctx, "G", 440, 148, { size: 100, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
-    ctx.restore();
-    T(ctx, "GAAWOW ACADEMY", 545, 108, { size: 64, family: SERIF, color: NAVY, weight: "800", ls: 1, maxWidth: 660 });
-    T(ctx, "Ilayska Aqoonta iyo Xirfadda", 548, 156, { size: 32, color: GOLD_D, weight: "700", maxWidth: 560 });
-    ctx.fillStyle = gold(ctx, 540, 0, 1200, 0); ctx.fillRect(540, 182, 300, 3); ctx.fillRect(900, 182, 300, 3);
-    ctx.fillStyle = GOLD; [840, 870, 900].forEach(x => diamond(ctx, x, 183.5, 5));
-
-    /* excellence seal (top right) */
-    ctx.fillStyle = gold(ctx, 1280, 190, 1480, 330);
-    ctx.beginPath(); ctx.moveTo(1330, 190); ctx.lineTo(1300, 300); ctx.lineTo(1352, 275); ctx.lineTo(1372, 215); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(1432, 190); ctx.lineTo(1462, 300); ctx.lineTo(1410, 275); ctx.lineTo(1390, 215); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.arc(1381, 130, 92, 0, 7); ctx.fillStyle = gold(ctx, 1290, 40, 1470, 220); ctx.fill();
-    ctx.beginPath(); ctx.arc(1381, 130, 78, 0, 7); ctx.fillStyle = "#0A1A44"; ctx.fill();
-    for (let i = 0; i < 5; i++) star(ctx, 1381 + (i - 2) * 22, 78 + Math.abs(i - 2) * 4, 9, "#F2D472");
-    ["EXCELLENCE", "IN EDUCATION &", "EMPOWERMENT"].forEach((t, i) => T(ctx, t, 1381, 118 + i * 22, { size: 16, color: "#fff", weight: "700", align: "center", maxWidth: 130 }));
-
-    /* title */
-    T(ctx, m.title, 780, 292, { size: 92, family: SERIF, color: NAVY, weight: "800", align: "center", ls: 2, maxWidth: 760, min: 40 });
-    ctx.fillStyle = gold(ctx, 400, 0, 1160, 0); ctx.fillRect(430, 338, 110, 3); ctx.fillRect(1020, 338, 110, 3);
-    ctx.fillStyle = GOLD; diamond(ctx, 548, 339.5, 6); diamond(ctx, 1012, 339.5, 6);
-    T(ctx, m.subtitle, 780, 350, { size: 38, family: SERIF, color: GOLD, weight: "800", align: "center", ls: 3, maxWidth: 440, min: 18 });
-
-    /* left info column */
-    const lx = 62, ly0 = 408, pitch = 62;
-    m.rows.forEach((r, i) => {
-      const y = ly0 + i * pitch;
-      ctx.fillStyle = NAVY; rr(ctx, lx, y - 8, 34, 34, 7); ctx.fill(); ctx.fillStyle = GOLD; diamond(ctx, lx + 17, y + 9, 7);
-      T(ctx, r[0], lx + 48, y + 6, { size: 14, color: MUTED, weight: "800", ls: 1.5, maxWidth: 260 });
-      T(ctx, r[1], lx + 48, y + 28, { size: 19, color: INK, weight: "700", maxWidth: 270, min: 11 });
-      ctx.fillStyle = LINE; ctx.fillRect(lx, y + 38, 320, 2);
+    /* three info cards */
+    const cardY = 198, cardH = 142, xs = [50, 546, 1042], ws = [470, 470, 444];
+    m.boxes.forEach((b, i) => {
+      const x = xs[i], w = ws[i];
+      rr(ctx, x, cardY, w, cardH, 12); ctx.fillStyle = "#FFFEF9"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
+      ctx.fillStyle = NAVY; rr(ctx, x, cardY, 8, cardH, 4); ctx.fill();
+      T(ctx, b.label, x + 28, cardY + 30, { size: 15, color: GOLD_D, weight: "800", ls: 2.5 });
+      let ly = cardY + 64;
+      if (b.name) { T(ctx, b.name, x + 28, cardY + 70, { size: 38, family: SCRIPT, color: NAVY, weight: "400", stroke: .9, maxWidth: w - 50, min: 22 }); ly = cardY + 102; }
+      b.lines.forEach((l, j) => {
+        const yy = ly + j * 29;
+        T(ctx, l[0].toUpperCase(), x + 28, yy, { size: 12.5, color: MUTED, weight: "700", ls: 1 });
+        T(ctx, l[1], x + 132, yy, { size: 17, color: INK, weight: "700", maxWidth: w - 156, min: 10 });
+      });
     });
 
-    /* stamp (left, under header) */
-    ctx.save(); ctx.translate(215, 262); ctx.rotate(-0.16); ctx.globalAlpha = .9; ctx.lineWidth = 6; ctx.strokeStyle = m.stamp.c;
-    rr(ctx, -130, -44, 260, 88, 12); ctx.stroke(); ctx.lineWidth = 2; rr(ctx, -122, -36, 244, 72, 8); ctx.stroke();
-    T(ctx, m.stamp.t, 0, 12, { size: 32, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 1.5, maxWidth: 228, min: 14 });
-    ctx.restore();
+    /* payment history table */
+    const tx = 50, tw = 960, ty = 388;
+    T(ctx, m.tableTitle, tx, ty - 12, { size: 15, color: GOLD_D, weight: "800", ls: 2.5 });
+    rr(ctx, tx, ty, tw, 42, 8); ctx.fillStyle = hg; ctx.fill();
+    const cx = [tx + 20, tx + 72, tx + 232, tx + 452, tx + 662, tx + tw - 20];
+    ["#", "DATE", "METHOD", "REFERENCE", "RECEIPT NO", "AMOUNT"].forEach((h, i) => T(ctx, h, cx[i], ty + 27, { size: 14, color: "#fff", weight: "800", ls: 1.5, align: i === 5 ? "right" : "left" }));
+    let rows = m.rows, extra = 0; if (rows.length > 5) { extra = rows.length - 5; rows = rows.slice(-5); }
+    const rh = 46;
+    rows.forEach((r, i) => {
+      const y = ty + 42 + i * rh;
+      if (r.current) { ctx.fillStyle = "#FFF3CC"; ctx.fillRect(tx, y, tw, rh); ctx.fillStyle = GOLD; ctx.fillRect(tx, y, 6, rh); }
+      else if (i % 2) { ctx.fillStyle = "#F7F9FC"; ctx.fillRect(tx, y, tw, rh); }
+      const wt = r.current ? "800" : "600";
+      T(ctx, String(extra + i + 1), cx[0], y + 30, { size: 17, color: r.current ? GOLD_D : MUTED, weight: "800" });
+      T(ctx, r.date, cx[1], y + 30, { size: 17, color: INK, weight: wt });
+      T(ctx, r.method, cx[2], y + 30, { size: 17, color: INK, weight: wt, maxWidth: 205, min: 10 });
+      T(ctx, r.ref, cx[3], y + 30, { size: 17, color: INK, weight: wt, maxWidth: 200, min: 9 });
+      T(ctx, r.rno, cx[4], y + 30, { size: 15, color: INK, weight: wt, maxWidth: 190, min: 8 });
+      T(ctx, r.amount, cx[5], y + 30, { size: 18, color: NAVY, weight: "800", align: "right", maxWidth: 150, min: 10 });
+      ctx.fillStyle = "#EDE6CB"; ctx.fillRect(tx, y + rh - 1, tw, 1);
+    });
+    if (extra) T(ctx, `+ ${extra} earlier payment${extra > 1 ? "s" : ""}`, tx + 20, ty + 42 + rows.length * rh + 22, { size: 14, color: MUTED, weight: "600" });
+    ctx.lineWidth = 2; ctx.strokeStyle = LINE; rr(ctx, tx, ty, tw, 42 + 5 * rh, 8); ctx.stroke();
 
-    /* centre block */
-    T(ctx, m.partyLabel, 780, 428, { size: 22, color: GOLD_D, weight: "800", align: "center", ls: 4 });
-    T(ctx, m.party || "—", 780, 508, { size: 68, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: 1.4, maxWidth: 640, min: 34 });
-    ctx.fillStyle = gold(ctx, 440, 0, 1120, 0); ctx.fillRect(440, 528, 680, 3); ctx.fillStyle = GOLD; diamond(ctx, 780, 529.5, 8);
-    T(ctx, m.sumLead, 780, 582, { size: 24, color: MUTED, weight: "600", align: "center" });
-    wrap(ctx, m.words, 660, `800 30px ${SANS}`).slice(0, 2).forEach((l, i, a) => T(ctx, l, 780, 622 + i * 38 - (a.length > 1 ? 10 : 0), { size: 30, color: NAVY, weight: "800", align: "center", maxWidth: 680, min: 16 }));
-    T(ctx, m.descLead, 780, 700, { size: 24, color: MUTED, weight: "600", align: "center" });
-    wrap(ctx, m.desc, 640, `700 28px ${SANS}`).slice(0, 2).forEach((l, i) => T(ctx, l, 780, 738 + i * 34, { size: 28, color: INK, weight: "700", align: "center", maxWidth: 680, min: 14 }));
-
-    /* right: amount box + summary */
-    rr(ctx, 1180, 400, 300, 168, 18); ctx.fillStyle = gold(ctx, 1180, 400, 1480, 568); ctx.fill();
-    T(ctx, m.boxLabel, 1330, 440, { size: 19, color: NAVY, weight: "800", align: "center", ls: 3 });
-    T(ctx, m.boxAmount, 1330, 512, { size: 50, family: SERIF, color: NAVY, weight: "800", align: "center", maxWidth: 268, min: 20 });
-    T(ctx, `# ${m.num}`, 1330, 548, { size: 15, color: "#4B3A06", weight: "700", align: "center", maxWidth: 268, min: 9 });
+    /* account summary */
+    const sx = 1042, sw = 444;
+    rr(ctx, sx, ty, sw, 42, 8); ctx.fillStyle = hg; ctx.fill();
+    T(ctx, m.summaryTitle, sx + 20, ty + 27, { size: 14, color: "#fff", weight: "800", ls: 2 });
+    const sh = 42 + 5 * rh; rr(ctx, sx, ty, sw, sh, 8); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
+    const n = m.summary.length, srh = Math.min(62, (sh - 42) / n);
     m.summary.forEach((r, i) => {
-      const y = 612 + i * 50;
-      T(ctx, r[0], 1186, y + 22, { size: 18, color: MUTED, weight: "600" });
-      T(ctx, r[1], 1474, y + 22, { size: 20, color: r[2], weight: "800", align: "right", maxWidth: 170, min: 11 });
-      ctx.fillStyle = "#EEE6C6"; ctx.fillRect(1180, y + 34, 300, 1.5);
+      const y = ty + 42 + i * srh;
+      if (r[3]) { ctx.fillStyle = "#FFF3CC"; ctx.fillRect(sx + 1, y, sw - 2, srh); }
+      if (r[4]) { ctx.fillStyle = "#F4F6FB"; ctx.fillRect(sx + 1, y, sw - 2, srh); }
+      T(ctx, r[0], sx + 22, y + srh / 2 + 7, { size: 19, color: MUTED, weight: "700", maxWidth: 190 });
+      T(ctx, r[1], sx + sw - 22, y + srh / 2 + 8, { size: r[4] ? 26 : 22, color: r[2], weight: "800", align: "right", maxWidth: 220, min: 12 });
+      ctx.fillStyle = "#EDE6CB"; ctx.fillRect(sx, y + srh - 1, sw, 1);
     });
-    if (m.note) wrap(ctx, m.note, 290, `500 16px ${SANS}`).slice(0, 3).forEach((l, i) => T(ctx, l, 1186, 790 + i * 22, { size: 16, color: MUTED, weight: "500" }));
 
-    /* signatures + seal */
-    const gy = 858;
-    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(430, gy, 260, 3); ctx.fillRect(870, gy, 260, 3);
-    if (m.sigLeft) T(ctx, m.sigLeft, 560, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 250, min: 18 });
-    T(ctx, m.leftLabel, 560, gy + 28, { size: 18, color: NAVY, weight: "800", align: "center", ls: 1.5 });
-    T(ctx, "Gaawow Academy", 560, gy + 52, { size: 17, color: MUTED, weight: "500", align: "center" });
-    T(ctx, m.rightLabel, 1000, gy + 28, { size: 18, color: NAVY, weight: "800", align: "center", ls: 1.5 });
-    T(ctx, m.rightName, 1000, gy + 52, { size: 17, color: MUTED, weight: "500", align: "center", maxWidth: 250, min: 10 });
-    ctx.save(); ctx.translate(780, gy - 16); ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fillStyle = gold(ctx, -70, -70, 70, 70); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 0, 59, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke(); ctx.clip();
-    if (logo) ctx.drawImage(logo, -50, -50, 100, 100); else T(ctx, "G", 0, 26, { size: 80, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    /* amount banner: received | remaining | stamp */
+    const by = 672, bh = 100;
+    rr(ctx, 50, by, W - 100, bh, 14); const bg = ctx.createLinearGradient(50, by, W - 50, by); bg.addColorStop(0, "#FFF8E1"); bg.addColorStop(1, "#F8E7A8"); ctx.fillStyle = bg; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = gold(ctx, 50, by, W, by + bh); ctx.stroke();
+    ctx.fillStyle = gold(ctx, 50, by, 70, by + bh); rr(ctx, 50, by, 10, bh, 5); ctx.fill();
+    T(ctx, m.banner.l1, 86, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3 });
+    T(ctx, m.banner.a1, 86, by + 80, { size: 46, family: SERIF, color: NAVY, weight: "800", maxWidth: 380, min: 20 });
+    if (m.banner.l2) {
+      ctx.fillStyle = GOLD; ctx.fillRect(500, by + 16, 2, bh - 32);
+      T(ctx, m.banner.l2, 530, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3 });
+      T(ctx, m.banner.a2, 530, by + 80, { size: 46, family: SERIF, color: m.banner.c2, weight: "800", maxWidth: 380, min: 20 });
+      ctx.fillStyle = GOLD; ctx.fillRect(950, by + 16, 2, bh - 32);
+    }
+    ctx.save(); ctx.translate(1225, by + bh / 2); ctx.rotate(-0.1); ctx.globalAlpha = .92; ctx.lineWidth = 6; ctx.strokeStyle = m.stamp.c;
+    rr(ctx, -140, -40, 280, 80, 12); ctx.stroke(); ctx.lineWidth = 2; rr(ctx, -132, -32, 264, 64, 8); ctx.stroke();
+    T(ctx, m.stamp.t, 0, 11, { size: 32, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 1.5, maxWidth: 236, min: 14 });
     ctx.restore();
-    T(ctx, "Computer-generated document — valid without a physical stamp.", 780, 944, { size: 14, color: MUTED, weight: "500", align: "center" });
+    T(ctx, `In words: ${m.banner.words}`, 50, by + bh + 28, { size: 18, color: NAVY, weight: "700", maxWidth: W - 100, min: 10 });
+    if (m.note) T(ctx, `Note: ${m.note}`, 50, by + bh + 54, { size: 15, color: MUTED, weight: "600", maxWidth: W - 100, min: 9 });
+
+    /* signatures (automatic) + seal */
+    const gy = 892;
+    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(70, gy, 340, 3); ctx.fillRect(W - 410, gy, 340, 3);
+    T(ctx, m.sigLeft, 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
+    T(ctx, m.leftLabel, 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
+    T(ctx, m.leftSub, 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
+    T(ctx, m.sigRight, W - 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
+    T(ctx, m.rightLabel, W - 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
+    T(ctx, m.sigRight, W - 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
+    ctx.save(); ctx.translate(780, gy - 34); ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fillStyle = gold(ctx, -60, -60, 60, 60); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke(); ctx.clip();
+    if (logo) ctx.drawImage(logo, -43, -43, 86, 86); else T(ctx, "G", 0, 24, { size: 68, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    ctx.restore();
+    T(ctx, "Thank you for your payment • Computer-generated document, valid without a physical stamp.", 780, 948, { size: 13, color: MUTED, weight: "500", align: "center", maxWidth: 900, min: 9 });
+
+    /* footer */
+    ctx.fillStyle = hg; ctx.fillRect(0, H - 62, W, 62); ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(0, H - 66, W, 4);
+    T(ctx, `📍 ${CONTACT.address}`, 60, H - 24, { size: 19, color: "#fff", maxWidth: 400 });
+    T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2, H - 24, { size: 19, color: "#fff", align: "center", maxWidth: 480 });
+    T(ctx, `✉ ${CONTACT.email}`, W - 60, H - 24, { size: 19, color: "#fff", align: "right", maxWidth: 400 });
+    ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(8, 8, W - 16, H - 16);
   }
 
   /* ---------- public: render / download ---------- */
