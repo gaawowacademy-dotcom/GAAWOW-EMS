@@ -3,7 +3,7 @@
 
 (() => {
   const SUPABASE_URL = "https://mytyvqwrxnxpxnxpiicj.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
+  const SUPABASE_KEY = "sb_publishable_2AvWfupkF1b_s0RjAi5g_RqLCs145";
 
   if (!window.supabase) {
     alert("Supabase lama soo shubin. Fadlan refresh samee.");
@@ -22,20 +22,13 @@
     invoiceError: null,
     payments: [],
     paymentError: null,
-
-    // Review Payment state
     editingPayment: null,
-
-    // Edit Pending Payment state
     paymentEditId: null,
-
     tab: "invPanel",
-
     academicYears: [],
     classes: [],
     enrollments: [],
     academicDataError: null,
-
     sccRequests: [],
     sccSteps: [],
     sccError: null,
@@ -689,7 +682,6 @@
       selectedInvoice &&
       String(selectedInvoice.student_id) === String(studentId)
     ) {
-      // Database invoice total is authoritative.
       const invoicePaid = Number(selectedInvoice.paid_amount || 0);
       const invoiceAmount = Number(selectedInvoice.amount || 0);
       const remaining = Math.max(invoiceAmount - invoicePaid, 0);
@@ -823,7 +815,7 @@
           id,institution_id,invoice_id,student_id,amount,currency,
           payment_method,transaction_reference,provider_transaction_id,
           payer_phone,status,paid_at,created_at,payment_reference,
-          receipt_number,metadata
+          receipt_number,receipt_path,metadata
         `)
         .order("created_at", { ascending: false })
         .limit(2000);
@@ -1521,6 +1513,11 @@
           canEditPayments() &&
           institutionAllowed(p.institution_id);
 
+        const hasStoredReceipt =
+          official &&
+          typeof p.receipt_path === "string" &&
+          p.receipt_path.trim().length > 0;
+
         return `
           <tr>
             <td><b>${esc(p.payment_reference || p.id)}</b></td>
@@ -1550,6 +1547,30 @@
               <button class="btn-blue btn-small" data-print="${esc(p.id)}">
                 ${official ? "Official Receipt" : "View Record"}
               </button>
+
+              ${
+                hasStoredReceipt
+                  ? `
+                    <button type="button"
+                      class="btn-green btn-small"
+                      data-download-receipt="png"
+                      data-payment-id="${esc(p.id)}">
+                      Download PNG
+                    </button>
+
+                    <button type="button"
+                      class="btn-blue btn-small"
+                      data-download-receipt="pdf"
+                      data-payment-id="${esc(p.id)}">
+                      Download PDF
+                    </button>
+                  `
+                  : official
+                    ? `<small style="display:block;color:#B45309;margin-top:5px">
+                         Receipt file not available
+                       </small>`
+                    : ""
+              }
             </td>
           </tr>
         `;
@@ -1567,6 +1588,216 @@
     document.querySelectorAll("[data-edit-payment]").forEach(b => {
       b.onclick = () => openPaymentEdit(b.dataset.editPayment);
     });
+  }
+
+  // =====================================================
+  // OFFICIAL RECEIPT DOWNLOAD ENGINE
+  // =====================================================
+
+  let jsPdfLoading = null;
+
+  function loadJsPDF() {
+    if (window.jspdf?.jsPDF) {
+      return Promise.resolve(window.jspdf.jsPDF);
+    }
+
+    if (jsPdfLoading) return jsPdfLoading;
+
+    jsPdfLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+
+      script.src =
+        "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
+
+      script.onload = () => {
+        if (window.jspdf?.jsPDF) {
+          resolve(window.jspdf.jsPDF);
+        } else {
+          jsPdfLoading = null;
+          reject(new Error("jsPDF lama soo shubin."));
+        }
+      };
+
+      script.onerror = () => {
+        jsPdfLoading = null;
+        reject(new Error("jsPDF download failed. Internet hubi."));
+      };
+
+      document.head.appendChild(script);
+    });
+
+    return jsPdfLoading;
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+
+      reader.onerror = () => {
+        reject(new Error("Receipt image lama akhrin karin."));
+      };
+
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function safeReceiptFilename(receiptNumber) {
+    return String(receiptNumber || "RECEIPT")
+      .replace(/[^a-zA-Z0-9_-]/g, "_");
+  }
+
+  async function downloadOfficialReceipt(paymentId, format) {
+    const p = payment(paymentId);
+
+    if (!p) {
+      throw new Error("Payment lama helin.");
+    }
+
+    if (
+      String(p.status).toLowerCase() !== "successful" ||
+      !p.receipt_number
+    ) {
+      throw new Error(
+        "Kaliya Official Receipt ayaa la download-gareyn karaa."
+      );
+    }
+
+    if (!institutionAllowed(p.institution_id)) {
+      throw new Error("Ma lihid oggolaanshaha receipt-kan.");
+    }
+
+    if (
+      typeof p.receipt_path !== "string" ||
+      !p.receipt_path.trim()
+    ) {
+      throw new Error(
+        "Receipt file lama kaydin. Fadlan maamulka la xiriir."
+      );
+    }
+
+    // receipt_path waa inuu noqdaa object path-ka bucket-ka,
+    // tusaale: student-id/payment-id.png
+    const path = p.receipt_path.replace(/^\/+/, "");
+
+    if (
+      /^https?:\/\//i.test(path) ||
+      path.includes("..")
+    ) {
+      throw new Error(
+        "Receipt storage path ma aha mid sax ah. Maamulka la xiriir."
+      );
+    }
+
+    // Create short-lived signed URL from private Storage bucket.
+    const { data, error } = await db
+      .storage
+      .from("receipts")
+      .createSignedUrl(path, 60);
+
+    if (error) throw error;
+
+    if (!data?.signedUrl) {
+      throw new Error("Secure receipt link lama helin.");
+    }
+
+    const response = await fetch(data.signedUrl);
+
+    if (!response.ok) {
+      throw new Error(
+        "Receipt file lama soo dejin karin. Hubi Storage access-ka."
+      );
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) {
+      throw new Error("Receipt file waa madhan yahay.");
+    }
+
+    const filename = safeReceiptFilename(p.receipt_number);
+
+    if (format === "png") {
+      if (
+        blob.type &&
+        !["image/png", "image/jpeg"].includes(blob.type.toLowerCase())
+      ) {
+        throw new Error(
+          "Receipt file-ku ma aha PNG/JPEG image la aqoonsan yahay."
+        );
+      }
+
+      const extension =
+        blob.type.toLowerCase().includes("jpeg") ? "jpg" : "png";
+
+      downloadBlob(blob, `GAAWOW-${filename}.${extension}`);
+      return;
+    }
+
+    if (format === "pdf") {
+      const JsPDF = await loadJsPDF();
+      const imageData = await blobToDataURL(blob);
+
+      const pdf = new JsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: "a4"
+      });
+
+      const pageWidth = 297;
+      const pageHeight = 210;
+      const margin = 10;
+
+      const image = pdf.getImageProperties(imageData);
+
+      const maxWidth = pageWidth - margin * 2;
+      const maxHeight = pageHeight - margin * 2;
+
+      const ratio = Math.min(
+        maxWidth / image.width,
+        maxHeight / image.height
+      );
+
+      const width = image.width * ratio;
+      const height = image.height * ratio;
+
+      const x = (pageWidth - width) / 2;
+      const y = (pageHeight - height) / 2;
+
+      const imageFormat =
+        String(blob.type).toLowerCase().includes("jpeg")
+          ? "JPEG"
+          : "PNG";
+
+      pdf.addImage(
+        imageData,
+        imageFormat,
+        x,
+        y,
+        width,
+        height
+      );
+
+      pdf.save(`GAAWOW-${filename}.pdf`);
+      return;
+    }
+
+    throw new Error("Download format lama aqoonsan.");
   }
 
   // =====================================================
@@ -2248,6 +2479,53 @@
     on("paymentSearch", "input", renderPayments);
     on("paymentStatusFilter", "change", renderPayments);
 
+    // Delegated receipt download listener.
+    // Works even after payment rows are re-rendered.
+    document.addEventListener("click", async event => {
+      const target = event.target;
+
+      if (!target || typeof target.closest !== "function") return;
+
+      const btn = target.closest("[data-download-receipt]");
+      if (!btn) return;
+
+      const paymentId = btn.dataset.paymentId;
+      const format = btn.dataset.downloadReceipt;
+
+      if (
+        !paymentId ||
+        !["png", "pdf"].includes(format)
+      ) return;
+
+      if (btn.disabled) return;
+
+      const originalText = btn.textContent;
+
+      btn.disabled = true;
+      btn.textContent = "Preparing...";
+
+      try {
+        await downloadOfficialReceipt(paymentId, format);
+
+        msg(
+          `Official Receipt ${format.toUpperCase()} download waa la bilaabay.`
+        );
+
+      } catch (error) {
+        console.error("RECEIPT DOWNLOAD ERROR:", error);
+
+        msg(
+          "Receipt download failed: " +
+          (error.message || "Unknown error"),
+          "err"
+        );
+
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
+    });
+
     on("filterInst", "change", async () => {
       const btn = $("refreshInvoices");
       if (btn) btn.disabled = true;
@@ -2382,7 +2660,6 @@
       const authenticated = await auth();
       if (!authenticated) return;
 
-      // Create Edit Payment modal before event registration.
       ensurePaymentEditModal();
 
       events();
