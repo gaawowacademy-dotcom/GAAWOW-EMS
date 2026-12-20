@@ -182,6 +182,12 @@
     return isSuperAdmin() || isFinanceManager();
   }
 
+  /* Super Admin, School Admin and Finance Manager may download
+     receipts / invoices of their own institution (Super Admin: all). */
+  function canDownloadDocs() {
+    return ["super_admin", "school_admin", "finance_manager"].includes(role());
+  }
+
   function institutionAllowed(id) {
     if (!id || !S.profile) return false;
     if (isSuperAdmin()) return true;
@@ -416,16 +422,16 @@
 
     resetClassAndStudent(prefix);
 
-    if (yearSelect) {
-      fill(
-        yearSelect.id,
-        [],
-        x => x.id,
-        x => x.year_name,
-        institutionId ? "Select academic year" : "Select institution first"
-      );
-      yearSelect.disabled = true;
-    }
+    if (!yearSelect) return;
+
+    fill(
+      yearSelect.id,
+      [],
+      x => x.id,
+      x => x.year_name,
+      institutionId ? "Select academic year" : "Select institution first"
+    );
+    yearSelect.disabled = true;
 
     if (!institutionId) return;
 
@@ -458,7 +464,7 @@
       "Select academic year"
     );
 
-    if (yearSelect) yearSelect.disabled = rows.length === 0;
+    yearSelect.disabled = rows.length === 0;
 
     if (!rows.length) {
       msg("Machadkan lagama helin active enrollment academic year-kan.", "info");
@@ -478,7 +484,7 @@
 
     resetClassAndStudent(prefix);
 
-    if (!institutionId || !yearId) return;
+    if (!classSelect || !institutionId || !yearId) return;
 
     const enrollmentRows = activeEnrollments(institutionId, yearId);
 
@@ -507,7 +513,7 @@
       "Select class"
     );
 
-    if (classSelect) classSelect.disabled = rows.length === 0;
+    classSelect.disabled = rows.length === 0;
 
     if (!rows.length) {
       msg("Sannad-dugsiyeedkan fasal active enrollment leh lama helin.", "info");
@@ -529,6 +535,8 @@
 
     const studentSelect = $(prefix === "inv" ? "invStudent" : "payStudent");
 
+    if (!studentSelect) return;
+
     fill(
       studentSelect.id,
       [],
@@ -537,7 +545,7 @@
       "Select class first"
     );
 
-    if (studentSelect) studentSelect.disabled = true;
+    studentSelect.disabled = true;
 
     if (!institutionId || !yearId || !classId) {
       if (prefix === "pay") invoiceOptions();
@@ -563,9 +571,7 @@
       "Select student"
     );
 
-    if (studentSelect) {
-      studentSelect.disabled = enrolledStudents.length === 0;
-    }
+    studentSelect.disabled = enrolledStudents.length === 0;
 
     if (!enrolledStudents.length) {
       msg("Fasalkan lagama helin arday active enrollment leh.", "info");
@@ -1173,6 +1179,18 @@
             <button class="btn-blue btn-small" data-invoice-print="${esc(i.id)}">
               View / Print
             </button>
+            ${
+              canDownloadDocs() && institutionAllowed(i.institution_id)
+                ? `
+                  <button type="button" class="btn-green btn-small"
+                    data-doc-download="png" data-doc-kind="invoice"
+                    data-doc-id="${esc(i.id)}">Download PNG</button>
+                  <button type="button" class="btn-blue btn-small"
+                    data-doc-download="pdf" data-doc-kind="invoice"
+                    data-doc-id="${esc(i.id)}">Download PDF</button>
+                `
+                : ""
+            }
           </td>
         </tr>
       `).join("")
@@ -1513,10 +1531,12 @@
           canEditPayments() &&
           institutionAllowed(p.institution_id);
 
-        const hasStoredReceipt =
+        /* Official receipts can always be downloaded: the PNG/PDF is
+           drawn on the spot from the payment record (new design). */
+        const canDownload =
           official &&
-          typeof p.receipt_path === "string" &&
-          p.receipt_path.trim().length > 0;
+          canDownloadDocs() &&
+          institutionAllowed(p.institution_id);
 
         return `
           <tr>
@@ -1549,7 +1569,7 @@
               </button>
 
               ${
-                hasStoredReceipt
+                canDownload
                   ? `
                     <button type="button"
                       class="btn-green btn-small"
@@ -1565,11 +1585,7 @@
                       Download PDF
                     </button>
                   `
-                  : official
-                    ? `<small style="display:block;color:#B45309;margin-top:5px">
-                         Receipt file not available
-                       </small>`
-                    : ""
+                  : ""
               }
             </td>
           </tr>
@@ -1591,76 +1607,65 @@
   }
 
   // =====================================================
-  // OFFICIAL RECEIPT DOWNLOAD ENGINE
+  // RECEIPT / INVOICE DATA (for receipts.js)
   // =====================================================
 
-  let jsPdfLoading = null;
+  function paymentReceiptData(p) {
+    const successful = String(p.status).toLowerCase() === "successful";
+    const official = successful && !!p.receipt_number;
+    const m = meta(p);
+    const s = student(p.student_id);
+    const i = invoice(p.invoice_id);
+    const inst = S.inst.find(x => String(x.id) === String(p.institution_id));
 
-  function loadJsPDF() {
-    if (window.jspdf?.jsPDF) {
-      return Promise.resolve(window.jspdf.jsPDF);
-    }
-
-    if (jsPdfLoading) return jsPdfLoading;
-
-    jsPdfLoading = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-
-      script.src =
-        "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
-
-      script.onload = () => {
-        if (window.jspdf?.jsPDF) {
-          resolve(window.jspdf.jsPDF);
-        } else {
-          jsPdfLoading = null;
-          reject(new Error("jsPDF lama soo shubin."));
-        }
-      };
-
-      script.onerror = () => {
-        jsPdfLoading = null;
-        reject(new Error("jsPDF download failed. Internet hubi."));
-      };
-
-      document.head.appendChild(script);
-    });
-
-    return jsPdfLoading;
+    return {
+      receipt_number: official ? p.receipt_number : "NOT ISSUED",
+      payment_reference: p.payment_reference || p.id,
+      student_name: s?.full_name || "—",
+      student_id_number: s?.student_id || "",
+      institution_name: inst?.name || "—",
+      payer_phone: m.sender_account || p.payer_phone || "",
+      payment_method: p.payment_method || "—",
+      transaction_reference: p.transaction_reference || "",
+      payment_date: p.paid_at || p.created_at,
+      invoice_number: i?.invoice_number || "No invoice linked",
+      invoice_amount: i ? Number(i.amount || 0) : null,
+      invoice_paid: i ? Number(i.paid_amount || 0) : null,
+      reviewed_by: m.reviewed_by_name || "",
+      currency: p.currency || "USD",
+      amount: Number(p.amount || 0),
+      description: m.notes || i?.description || "Payment received",
+      status: p.status,
+      finance_manager_name: m.reviewed_by_name || S.profile?.full_name || "",
+      payer_name: s?.full_name || ""
+    };
   }
 
-  function blobToDataURL(blob) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
+  function invoiceDocData(i) {
+    const s = student(i.student_id);
+    const inst = S.inst.find(x => String(x.id) === String(i.institution_id));
 
-      reader.onload = () => resolve(reader.result);
-
-      reader.onerror = () => {
-        reject(new Error("Receipt image lama akhrin karin."));
-      };
-
-      reader.readAsDataURL(blob);
-    });
+    return {
+      invoice_number: i.invoice_number || "INVOICE",
+      student_name: s?.full_name || "—",
+      student_id_number: s?.student_id || "",
+      institution_name: inst?.name || "—",
+      issue_date: i.created_at,
+      due_date: i.due_date,
+      currency: "USD",
+      description: i.description || "Education fees",
+      amount: Number(i.amount || 0),
+      paid_amount: Number(i.paid_amount || 0),
+      balance: balance(i),
+      status: i.status,
+      finance_manager_name: S.profile?.full_name || "",
+      payer_name: s?.full_name || ""
+    };
   }
 
-  function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = filename;
-
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
-
-  function safeReceiptFilename(receiptNumber) {
-    return String(receiptNumber || "RECEIPT")
-      .replace(/[^a-zA-Z0-9_-]/g, "_");
-  }
+  // =====================================================
+  // DOWNLOAD ENGINE (Official Receipt / Invoice, HD PNG + PDF)
+  // =====================================================
 
   async function downloadOfficialReceipt(paymentId, format) {
     const p = payment(paymentId);
@@ -1678,126 +1683,39 @@
       );
     }
 
-    if (!institutionAllowed(p.institution_id)) {
+    if (!canDownloadDocs() || !institutionAllowed(p.institution_id)) {
       throw new Error("Ma lihid oggolaanshaha receipt-kan.");
     }
 
-    if (
-      typeof p.receipt_path !== "string" ||
-      !p.receipt_path.trim()
-    ) {
-      throw new Error(
-        "Receipt file lama kaydin. Fadlan maamulka la xiriir."
-      );
+    if (!(await receiptsReady())) {
+      throw new Error("receipts.js lama soo shubin.");
     }
 
-    // receipt_path waa inuu noqdaa object path-ka bucket-ka,
-    // tusaale: student-id/payment-id.png
-    const path = p.receipt_path.replace(/^\/+/, "");
+    await window.GaawowReceipt.download(
+      "payment",
+      paymentReceiptData(p),
+      format
+    );
+  }
 
-    if (
-      /^https?:\/\//i.test(path) ||
-      path.includes("..")
-    ) {
-      throw new Error(
-        "Receipt storage path ma aha mid sax ah. Maamulka la xiriir."
-      );
+  async function downloadInvoiceDoc(invoiceId, format) {
+    const i = invoice(invoiceId);
+
+    if (!i) throw new Error("Invoice lama helin.");
+
+    if (!canDownloadDocs() || !institutionAllowed(i.institution_id)) {
+      throw new Error("Ma lihid oggolaanshaha invoice-kan.");
     }
 
-    // Create short-lived signed URL from private Storage bucket.
-    const { data, error } = await db
-      .storage
-      .from("receipts")
-      .createSignedUrl(path, 60);
-
-    if (error) throw error;
-
-    if (!data?.signedUrl) {
-      throw new Error("Secure receipt link lama helin.");
+    if (!(await receiptsReady())) {
+      throw new Error("receipts.js lama soo shubin.");
     }
 
-    const response = await fetch(data.signedUrl);
-
-    if (!response.ok) {
-      throw new Error(
-        "Receipt file lama soo dejin karin. Hubi Storage access-ka."
-      );
-    }
-
-    const blob = await response.blob();
-
-    if (!blob.size) {
-      throw new Error("Receipt file waa madhan yahay.");
-    }
-
-    const filename = safeReceiptFilename(p.receipt_number);
-
-    if (format === "png") {
-      if (
-        blob.type &&
-        !["image/png", "image/jpeg"].includes(blob.type.toLowerCase())
-      ) {
-        throw new Error(
-          "Receipt file-ku ma aha PNG/JPEG image la aqoonsan yahay."
-        );
-      }
-
-      const extension =
-        blob.type.toLowerCase().includes("jpeg") ? "jpg" : "png";
-
-      downloadBlob(blob, `GAAWOW-${filename}.${extension}`);
-      return;
-    }
-
-    if (format === "pdf") {
-      const JsPDF = await loadJsPDF();
-      const imageData = await blobToDataURL(blob);
-
-      const pdf = new JsPDF({
-        orientation: "landscape",
-        unit: "mm",
-        format: "a4"
-      });
-
-      const pageWidth = 297;
-      const pageHeight = 210;
-      const margin = 10;
-
-      const image = pdf.getImageProperties(imageData);
-
-      const maxWidth = pageWidth - margin * 2;
-      const maxHeight = pageHeight - margin * 2;
-
-      const ratio = Math.min(
-        maxWidth / image.width,
-        maxHeight / image.height
-      );
-
-      const width = image.width * ratio;
-      const height = image.height * ratio;
-
-      const x = (pageWidth - width) / 2;
-      const y = (pageHeight - height) / 2;
-
-      const imageFormat =
-        String(blob.type).toLowerCase().includes("jpeg")
-          ? "JPEG"
-          : "PNG";
-
-      pdf.addImage(
-        imageData,
-        imageFormat,
-        x,
-        y,
-        width,
-        height
-      );
-
-      pdf.save(`GAAWOW-${filename}.pdf`);
-      return;
-    }
-
-    throw new Error("Download format lama aqoonsan.");
+    await window.GaawowReceipt.download(
+      "invoice",
+      invoiceDocData(i),
+      format
+    );
   }
 
   // =====================================================
@@ -2312,19 +2230,23 @@
   }
 
   // =====================================================
-  // RECEIPTS
+  // RECEIPTS (preview + print)
   // =====================================================
+
+  let receiptsLoading = null;
 
   function receiptsReady() {
     if (window.GaawowReceipt) return Promise.resolve(true);
+    if (receiptsLoading) return receiptsLoading;
 
-    return new Promise(resolve => {
+    receiptsLoading = new Promise(resolve => {
       const sc = document.createElement("script");
       sc.src = "receipts.js?v=" + Date.now();
 
       sc.onload = () => resolve(!!window.GaawowReceipt);
 
       sc.onerror = () => {
+        receiptsLoading = null;
         msg(
           "receipts.js lama helin. Hubi inuu ku jiro isla galka financial.html.",
           "err"
@@ -2334,6 +2256,8 @@
 
       document.head.appendChild(sc);
     });
+
+    return receiptsLoading;
   }
 
   async function printInvoice(id) {
@@ -2341,25 +2265,7 @@
     if (!i) return msg("Invoice lama helin.", "err");
     if (!(await receiptsReady())) return;
 
-    const s = student(i.student_id);
-    const inst = S.inst.find(x => String(x.id) === String(i.institution_id));
-
-    window.GaawowReceipt.invoice({
-      invoice_number: i.invoice_number || "INVOICE",
-      student_name: s?.full_name || "—",
-      student_id_number: s?.student_id || "",
-      institution_name: inst?.name || "—",
-      issue_date: i.created_at,
-      due_date: i.due_date,
-      currency: "USD",
-      description: i.description || "Education fees",
-      amount: Number(i.amount || 0),
-      paid_amount: Number(i.paid_amount || 0),
-      balance: balance(i),
-      status: i.status,
-      finance_manager_name: S.profile?.full_name || "",
-      payer_name: s?.full_name || ""
-    });
+    window.GaawowReceipt.invoice(invoiceDocData(i));
   }
 
   async function printReceipt(id) {
@@ -2377,30 +2283,7 @@
 
     if (!(await receiptsReady())) return;
 
-    const official = successful && !!p.receipt_number;
-    const m = meta(p);
-    const s = student(p.student_id);
-    const i = invoice(p.invoice_id);
-    const inst = S.inst.find(x => String(x.id) === String(p.institution_id));
-
-    window.GaawowReceipt.payment({
-      receipt_number: official ? p.receipt_number : "NOT ISSUED",
-      payment_reference: p.payment_reference || p.id,
-      student_name: s?.full_name || "—",
-      institution_name: inst?.name || "—",
-      payer_phone: m.sender_account || p.payer_phone || "",
-      payment_method: p.payment_method || "—",
-      transaction_reference: p.transaction_reference || "",
-      payment_date: p.paid_at || p.created_at,
-      invoice_number: i?.invoice_number || "No invoice linked",
-      reviewed_by: m.reviewed_by_name || "",
-      currency: p.currency || "USD",
-      amount: Number(p.amount || 0),
-      description: m.notes || i?.description || "Payment received",
-      status: p.status,
-      finance_manager_name: m.reviewed_by_name || S.profile?.full_name || "",
-      payer_name: s?.full_name || ""
-    });
+    window.GaawowReceipt.payment(paymentReceiptData(p));
   }
 
   // =====================================================
@@ -2479,25 +2362,24 @@
     on("paymentSearch", "input", renderPayments);
     on("paymentStatusFilter", "change", renderPayments);
 
-    // Delegated receipt download listener.
-    // Works even after payment rows are re-rendered.
+    // Delegated download listener (receipts + invoices).
+    // Works even after table rows are re-rendered.
     document.addEventListener("click", async event => {
       const target = event.target;
 
       if (!target || typeof target.closest !== "function") return;
 
-      const btn = target.closest("[data-download-receipt]");
-      if (!btn) return;
+      const receiptBtn = target.closest("[data-download-receipt]");
+      const docBtn = target.closest("[data-doc-download]");
+      const btn = receiptBtn || docBtn;
 
-      const paymentId = btn.dataset.paymentId;
-      const format = btn.dataset.downloadReceipt;
+      if (!btn || btn.disabled) return;
 
-      if (
-        !paymentId ||
-        !["png", "pdf"].includes(format)
-      ) return;
+      const format = receiptBtn
+        ? btn.dataset.downloadReceipt
+        : btn.dataset.docDownload;
 
-      if (btn.disabled) return;
+      if (!["png", "pdf"].includes(format)) return;
 
       const originalText = btn.textContent;
 
@@ -2505,18 +2387,21 @@
       btn.textContent = "Preparing...";
 
       try {
-        await downloadOfficialReceipt(paymentId, format);
-
-        msg(
-          `Official Receipt ${format.toUpperCase()} download waa la bilaabay.`
-        );
+        if (receiptBtn) {
+          if (!btn.dataset.paymentId) return;
+          await downloadOfficialReceipt(btn.dataset.paymentId, format);
+          msg(`Official Receipt ${format.toUpperCase()} waa la soo dejiyay.`);
+        } else {
+          if (!btn.dataset.docId) return;
+          await downloadInvoiceDoc(btn.dataset.docId, format);
+          msg(`Invoice ${format.toUpperCase()} waa la soo dejiyay.`);
+        }
 
       } catch (error) {
-        console.error("RECEIPT DOWNLOAD ERROR:", error);
+        console.error("DOWNLOAD ERROR:", error);
 
         msg(
-          "Receipt download failed: " +
-          (error.message || "Unknown error"),
+          "Download failed: " + (error.message || "Unknown error"),
           "err"
         );
 
