@@ -151,7 +151,7 @@ function buildData() {
     institution_name: institutionName,
     payer_phone: student.phone || "",
     payment_method: valueOf("methodInput") || (chosen ? payMethod(chosen) : "") || "Cash",
-    transaction_reference: valueOf("referenceInput") || (chosen ? payRef(chosen) : ""),
+    transaction_reference: valueOf("referenceInput") || (chosen ? payRef(chosen) : "") || ("REF-" + receiptNo.replace(/[^A-Za-z0-9]/g, "").slice(-10).toUpperCase()),
     payment_date: date,
     invoice_number: invoice.invoice_number || "—",
     invoice_amount: Number(invoice.amount || 0),
@@ -159,9 +159,17 @@ function buildData() {
     currency: cur,
     amount: received,
     description: invoice.description || "Tuition / training fee",
+    history: payments
+      .filter(x => x.status === undefined || x.status === null || String(x.status).toLowerCase() === "successful" || (chosen && x.id === chosen.id))
+      .map(x => ({
+        date: payDate(x), method: payMethod(x), reference: payRef(x),
+        receipt_no: payReceiptNo(x), amount: payAmount(x),
+        current: !!chosen && x.id === chosen.id
+      })),
     notes: valueOf("noteInput"),
     status: "successful",
-    finance_manager_name: valueOf("receivedBy", currentProfile?.full_name || ""),
+    director_name: valueOf("receivedBy", "Dr. Osmaan Mohamed Ibraahin"),
+    finance_manager_name: currentProfile?.full_name || "",
     payer_name: student.full_name || ""
   };
 }
@@ -223,7 +231,7 @@ async function init() {
     showMessage("Loading Receipt Generator...", "info");
     if (!(await loadAuth())) return;
     await loadProfile(); await loadInstitutionName(); await loadStudents();
-    $("receivedBy").value = currentProfile?.full_name || "";
+    $("receivedBy").value = "Dr. Osmaan Mohamed Ibraahin";
     setupEvents(); 
     hideMessage(); setStatus("Ready. Select a student and invoice, then Generate Preview.");
   } catch (e) {
