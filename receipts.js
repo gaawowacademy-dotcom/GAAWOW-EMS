@@ -253,10 +253,8 @@
       T(ctx, m.banner.a2, 530, by + 80, { size: 46, family: SERIF, color: m.banner.c2, weight: "800", maxWidth: 380, min: 20 });
       ctx.fillStyle = GOLD; ctx.fillRect(950, by + 16, 2, bh - 32);
     }
-    ctx.save(); ctx.translate(1225, by + bh / 2); ctx.rotate(-0.1); ctx.globalAlpha = .92; ctx.lineWidth = 6; ctx.strokeStyle = m.stamp.c;
-    rr(ctx, -140, -40, 280, 80, 12); ctx.stroke(); ctx.lineWidth = 2; rr(ctx, -132, -32, 264, 64, 8); ctx.stroke();
-    T(ctx, m.stamp.t, 0, 11, { size: 32, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 1.5, maxWidth: 236, min: 14 });
-    ctx.restore();
+    T(ctx, "STATUS", 1220, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3, align: "center" });
+    T(ctx, m.stamp.t, 1220, by + 76, { size: 34, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 1, maxWidth: 440, min: 16 });
     T(ctx, `In words: ${m.banner.words}`, 50, by + bh + 28, { size: 18, color: NAVY, weight: "700", maxWidth: W - 100, min: 10 });
     if (m.note) T(ctx, `Note: ${m.note}`, 50, by + bh + 54, { size: 15, color: MUTED, weight: "600", maxWidth: W - 100, min: 9 });
 
@@ -269,9 +267,17 @@
     T(ctx, m.sigRight, W - 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
     T(ctx, m.rightLabel, W - 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
     T(ctx, m.sigRight, W - 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
-    ctx.save(); ctx.translate(780, gy - 34); ctx.beginPath(); ctx.arc(0, 0, 60, 0, 7); ctx.fillStyle = gold(ctx, -60, -60, 60, 60); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 0, 50, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke(); ctx.clip();
-    if (logo) ctx.drawImage(logo, -43, -43, 86, 86); else T(ctx, "G", 0, 24, { size: 68, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    /* centre stamp: gold seal + logo + coloured status band (PAID / PARTIAL / UNPAID) */
+    ctx.save(); ctx.translate(780, gy - 38);
+    ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.fillStyle = gold(ctx, -68, -68, 68, 68); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 57, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 56, 0, 7); ctx.clip(); ctx.globalAlpha = .9;
+    if (logo) ctx.drawImage(logo, -46, -52, 92, 92); else T(ctx, "G", 0, 22, { size: 70, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    ctx.restore();
+    const word = /^PAID/.test(m.stamp.t) ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
+    ctx.rotate(-0.28);
+    rr(ctx, -66, -17, 132, 34, 6); ctx.fillStyle = m.stamp.c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
+    T(ctx, word, 0, 9, { size: 25, family: SERIF, color: "#fff", weight: "800", align: "center", ls: 3, maxWidth: 118, min: 11 });
     ctx.restore();
     T(ctx, "Thank you for your payment • Computer-generated document, valid without a physical stamp.", 780, 948, { size: 13, color: MUTED, weight: "500", align: "center", maxWidth: 900, min: 9 });
 
