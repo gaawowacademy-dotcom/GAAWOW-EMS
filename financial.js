@@ -329,7 +329,7 @@
   async function loadStudents() {
     let q = db
       .from("students")
-      .select("id,institution_id,student_id,full_name,status")
+      .select("id,institution_id,profile_id,student_id,full_name,phone,status")
       .order("full_name")
       .limit(3000);
 
@@ -520,6 +520,69 @@
     }
   }
 
+  // ---- Students grouped by invoice state (for the Payment form) ----
+
+  function studentOwed(studentId) {
+    return S.invoices
+      .filter(i =>
+        String(i.student_id) === String(studentId) &&
+        String(i.status || "").toLowerCase() !== "cancelled"
+      )
+      .reduce((sum, i) => sum + balance(i), 0);
+  }
+
+  function invoiceState(studentId) {
+    const list = S.invoices.filter(i =>
+      String(i.student_id) === String(studentId) &&
+      String(i.status || "").toLowerCase() !== "cancelled"
+    );
+
+    if (!list.length) return "none";
+
+    return list.some(i =>
+      balance(i) > 0 && String(i.status || "").toLowerCase() !== "paid"
+    ) ? "due" : "paid";
+  }
+
+  function fillStudentGroups(select, list) {
+    select.innerHTML = "";
+
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = "Select student";
+    select.append(first);
+
+    const groups = [
+      ["due", "⏳ Invoice leh — payment loo baahan yahay"],
+      ["paid", "✅ Payment la sameeyay (invoice la bixiyay)"],
+      ["none", "📄 Invoice ma laha"]
+    ];
+
+    const counts = { due: 0, paid: 0, none: 0 };
+
+    groups.forEach(([key, label]) => {
+      const rows = list.filter(s => invoiceState(s.id) === key);
+      counts[key] = rows.length;
+      if (!rows.length) return;
+
+      const group = document.createElement("optgroup");
+      group.label = `${label} (${rows.length})`;
+
+      rows.forEach(s => {
+        const o = document.createElement("option");
+        o.value = s.id;
+        o.textContent =
+          `${s.full_name} (${s.student_id})` +
+          (key === "due" ? ` — ${cash(studentOwed(s.id))} lagarawo` : "");
+        group.append(o);
+      });
+
+      select.append(group);
+    });
+
+    return counts;
+  }
+
   function populateClassStudents(prefix) {
     const institutionId = $(
       prefix === "inv" ? "invInst" : "payFormInst"
@@ -563,13 +626,26 @@
       enrolledStudentIds.has(String(s.id))
     );
 
-    fill(
-      studentSelect.id,
-      enrolledStudents,
-      s => s.id,
-      s => `${s.full_name} (${s.student_id})`,
-      "Select student"
-    );
+    if (prefix === "pay") {
+      const counts = fillStudentGroups(studentSelect, enrolledStudents);
+
+      if (enrolledStudents.length) {
+        msg(
+          `${counts.due} arday payment loo baahan yahay • ` +
+          `${counts.paid} payment la sameeyay • ` +
+          `${counts.none} invoice ma laha.`,
+          "info"
+        );
+      }
+    } else {
+      fill(
+        studentSelect.id,
+        enrolledStudents,
+        s => s.id,
+        s => `${s.full_name} (${s.student_id})`,
+        "Select student"
+      );
+    }
 
     studentSelect.disabled = enrolledStudents.length === 0;
 
@@ -1867,6 +1943,125 @@
   }
 
   // =====================================================
+  // MESSAGE TO STUDENT AFTER INVOICE CREATION
+  // =====================================================
+
+  function phoneDigits(raw) {
+    let d = String(raw || "").replace(/[^\d+]/g, "");
+    if (!d) return "";
+    if (d.startsWith("+")) return d.slice(1);
+    if (d.startsWith("00")) return d.slice(2);
+    if (d.startsWith("0")) return "252" + d.slice(1);
+    return d;
+  }
+
+  function invoiceMessageText(st, inv) {
+    const due = inv.due_date ? ` Fadlan ku bixi ugu dambayn ${inv.due_date}.` : "";
+
+    return (
+      `Salaan ${st.full_name}, invoice cusub (${inv.invoice_number || "—"}) ayaa laguu sameeyay: ` +
+      `${inv.description}. Lacagta lagaa rabo: ${cash(inv.amount, "USD")}.` +
+      due +
+      ` Mahadsanid — GAAWOW Academy.`
+    );
+  }
+
+  async function sendInAppNotice(st, inv, text) {
+    if (!st.profile_id) return "Ardaygan akoon (profile) lagu xiray ma laha, fariinta app-ka lama diri karo.";
+
+    try {
+      const { error } = await db.from("notifications").insert({
+        institution_id: st.institution_id,
+        user_id: st.profile_id,
+        title: "Invoice cusub — lacag lagaa rabo",
+        message: text,
+        type: "invoice"
+      });
+
+      if (error) throw error;
+      return "✔ Fariin app-ka (Notifications) ayaa loo diray ardayga.";
+    } catch (e) {
+      console.warn("In-app notification not sent:", e);
+      return "Fariinta app-ka lama diri karin (" + (e.message || "notifications table") + "). Isticmaal WhatsApp / SMS.";
+    }
+  }
+
+  async function offerStudentMessage(st, inv) {
+    const text = invoiceMessageText(st, inv);
+    const phone = phoneDigits(st.phone);
+
+    const old = $("studentMessageModal");
+    if (old) old.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "studentMessageModal";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:99999;background:rgba(5,15,45,.72);" +
+      "display:flex;align-items:center;justify-content:center;padding:15px;overflow-y:auto";
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:520px;background:#fff;border-radius:16px;padding:22px;
+        box-shadow:0 15px 50px rgba(0,0,0,.25);color:#0B1E63;margin:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;
+          border-bottom:2px solid #D4AF37;padding-bottom:10px;margin-bottom:14px">
+          <div>
+            <h3 style="margin:0">Fariin u dir ardayga</h3>
+            <small>${esc(st.full_name)} • ${esc(st.phone || "taleefan ma jiro")}</small>
+          </div>
+          <button type="button" id="msgClose" aria-label="Close"
+            style="border:0;background:none;font-size:25px;cursor:pointer">&times;</button>
+        </div>
+
+        <textarea id="msgText" rows="6"
+          style="width:100%;padding:12px;border:1px solid #CBD5E1;border-radius:8px;
+          font-family:inherit;font-size:14px;box-sizing:border-box">${esc(text)}</textarea>
+
+        <div id="msgStatus" style="margin:10px 0;font-size:12px;color:#475569">Fariinta app-ka waa la diraya...</div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="msgWa" ${phone ? "" : "disabled"}
+            style="flex:1;min-width:120px;background:#16A34A;color:#fff;border:0;border-radius:8px;padding:11px;font-weight:700;cursor:pointer">
+            WhatsApp</button>
+          <button type="button" id="msgSms" ${phone ? "" : "disabled"}
+            style="flex:1;min-width:120px;background:#0B4DA2;color:#fff;border:0;border-radius:8px;padding:11px;font-weight:700;cursor:pointer">
+            SMS</button>
+          <button type="button" id="msgCopy"
+            style="flex:1;min-width:120px;background:#D4AF37;color:#111827;border:0;border-radius:8px;padding:11px;font-weight:700;cursor:pointer">
+            Copy</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(modal);
+
+    const close = () => modal.remove();
+    const current = () => modal.querySelector("#msgText").value;
+
+    modal.querySelector("#msgClose").onclick = close;
+    modal.addEventListener("click", e => { if (e.target === modal) close(); });
+
+    modal.querySelector("#msgWa").onclick = () =>
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(current())}`, "_blank", "noopener");
+
+    modal.querySelector("#msgSms").onclick = () => {
+      window.location.href = `sms:+${phone}?body=${encodeURIComponent(current())}`;
+    };
+
+    modal.querySelector("#msgCopy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(current());
+        msg("Fariinta waa la koobiyeeyay.");
+      } catch {
+        msg("Koobiyeynta way fashilantay.", "err");
+      }
+    };
+
+    sendInAppNotice(st, inv, text).then(result => {
+      const el = modal.querySelector("#msgStatus");
+      if (el) el.textContent = result;
+    });
+  }
+
+  // =====================================================
   // CREATE INVOICE
   // =====================================================
 
@@ -1947,6 +2142,13 @@
         "Invoice waa la sameeyay. Number: " +
         (data?.invoice_number || "Database assigned")
       );
+
+      offerStudentMessage(st, {
+        invoice_number: data?.invoice_number,
+        description,
+        amount,
+        due_date
+      });
 
     } catch (e) {
       console.error("SAVE INVOICE ERROR:", e);
