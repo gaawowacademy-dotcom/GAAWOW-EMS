@@ -1,6 +1,6 @@
 /* =========================================================
    GAAWOW EMS — receipts.js  (V2, new design)
-   window.GaawowReceipt.payment(data)   -> preview + Download PNG/PDF + Print
+   window.GaawowReceipt.payment(data, opts)   -> preview. opts.viewOnly = no download/print (students), opts.watermark = tracing text
    window.GaawowReceipt.invoice(data)   -> same, for invoices
    window.GaawowReceipt.render(kind, data)            -> Promise<canvas>
    window.GaawowReceipt.download(kind, data, "png"|"pdf") -> Promise
@@ -98,6 +98,43 @@
   function gold(ctx, x0, y0, x1, y1) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#9A7412"); g.addColorStop(.35, "#F2D472"); g.addColorStop(.6, "#D4AF37"); g.addColorStop(1, "#8A650E"); return g; }
   function wrap(ctx, text, maxW, font) { ctx.font = font; const out = []; let cur = ""; for (const w of String(text).split(/\s+/)) { const t = cur ? `${cur} ${w}` : w; if (ctx.measureText(t).width <= maxW) cur = t; else { if (cur) out.push(cur); cur = w; } } if (cur) out.push(cur); return out; }
 
+  /* ---------- verification QR ---------- */
+  function verifyUrlFor(d) {
+    if (d.verify_url) return d.verify_url;
+    try {
+      const u = new URL("verify-receipt.html", location.href);
+      return `${u.origin}${u.pathname}?no=${encodeURIComponent(d.receipt_number)}`;
+    } catch (e) { return ""; }
+  }
+  function loadScript(src) { return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = () => rej(new Error("script")); document.head.appendChild(el); }); }
+  async function getQR(text) {
+    if (!text) return null;
+    if (typeof window.qrcode !== "function") {
+      for (const src of ["https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js", "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"]) {
+        try { await loadScript(src); if (typeof window.qrcode === "function") break; } catch (e) { /* try next */ }
+      }
+    }
+    if (typeof window.qrcode !== "function") return null;
+    const q = window.qrcode(0, "M"); q.addData(text); q.make(); return q;
+  }
+  function drawQR(ctx, q, x, y, size) {
+    rr(ctx, x - 6, y - 6, size + 12, size + 12, 10); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
+    const n = q.getModuleCount(), cell = size / n; ctx.fillStyle = NAVY;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(x + c * cell, y + r * cell, cell + 0.6, cell + 0.6);
+  }
+  function arcText(ctx, text, cx, cy, radius, font, color) {
+    ctx.save(); ctx.font = font; ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const chars = [...text], widths = chars.map(c => ctx.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0), extra = (2 * Math.PI * radius - total) / chars.length;
+    let ang = -Math.PI / 2;
+    chars.forEach((c, i) => {
+      const w = widths[i] + extra, a = ang + (w / 2) / radius;
+      ctx.save(); ctx.translate(cx + radius * Math.cos(a), cy + radius * Math.sin(a)); ctx.rotate(a + Math.PI / 2); ctx.fillText(c, 0, 0); ctx.restore();
+      ang += w / radius;
+    });
+    ctx.restore();
+  }
+
   /* ---------- models (official receipt = invoice + payment) ---------- */
   function historyRows(d, cur, officialNo) {
     const h = Array.isArray(d.history) ? d.history : [];
@@ -123,6 +160,7 @@
     summary.push([official ? "This Payment" : "Payment Amount", money(amount, cur), NAVY, true]);
     if (hasInv) summary.push(["Remaining (Lagarawo)", money(bal, cur), bal > 0 ? "#B91C1C" : "#166534", false, true]);
     return {
+      verifyUrl: official ? verifyUrlFor(d) : "",
       title: official ? "OFFICIAL RECEIPT" : "PAYMENT RECORD", subtitle: official ? "RASIIDKA LACAG-BIXINTA" : "XOGTA LACAG-BIXINTA",
       num: official ? d.receipt_number : (d.payment_reference || "—"), numLabel: official ? "RECEIPT NO" : "REFERENCE",
       boxes: [
@@ -163,7 +201,8 @@
   /* ---------- draw: formal landscape receipt ---------- */
   function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
 
-  function draw(ctx, m, logo) {
+  function draw(ctx, m, logo, opts) {
+    opts = opts || {};
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.globalAlpha = 0.04; if (logo) ctx.drawImage(logo, 780 - 260, 560 - 260, 520, 520); ctx.restore();
@@ -267,18 +306,27 @@
     T(ctx, m.sigRight, W - 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
     T(ctx, m.rightLabel, W - 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
     T(ctx, m.sigRight, W - 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
-    /* centre stamp: gold seal + logo + coloured status band (PAID / PARTIAL / UNPAID) */
-    ctx.save(); ctx.translate(780, gy - 38);
-    ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.fillStyle = gold(ctx, -68, -68, 68, 68); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, 0, 57, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 56, 0, 7); ctx.clip(); ctx.globalAlpha = .9;
-    if (logo) ctx.drawImage(logo, -46, -52, 92, 92); else T(ctx, "G", 0, 22, { size: 70, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    /* centre stamp: modern translucent ink stamp (rings + arc text + faint logo + status band) */
+    ctx.save(); ctx.translate(780, gy - 40); ctx.rotate(-0.1); ctx.globalAlpha = 0.72;
+    const STAMP_INK = "#12307A";
+    ctx.lineWidth = 3.5; ctx.strokeStyle = STAMP_INK; ctx.beginPath(); ctx.arc(0, 0, 74, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.stroke();
+    arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL RECEIPT ★ ", 0, 0, 56, `800 11px ${SANS}`, STAMP_INK);
+    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 44, 0, 7); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 43, 0, 7); ctx.clip(); ctx.globalAlpha = 0.38;
+    if (logo) ctx.drawImage(logo, -40, -40, 80, 80); else T(ctx, "G", 0, 20, { size: 60, family: SERIF, color: STAMP_INK, weight: "800", align: "center" });
     ctx.restore();
     const word = /^PAID/.test(m.stamp.t) ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
-    ctx.rotate(-0.28);
-    rr(ctx, -66, -17, 132, 34, 6); ctx.fillStyle = m.stamp.c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
-    T(ctx, word, 0, 9, { size: 25, family: SERIF, color: "#fff", weight: "800", align: "center", ls: 3, maxWidth: 118, min: 11 });
+    ctx.rotate(-0.2);
+    rr(ctx, -62, -16, 124, 32, 4); ctx.fillStyle = "rgba(255,255,255,0.78)"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = m.stamp.c; ctx.stroke();
+    T(ctx, word, 0, 8, { size: 23, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 3, maxWidth: 108, min: 11 });
     ctx.restore();
+
+    /* verification QR (official receipts) */
+    if (opts.qr) {
+      drawQR(ctx, opts.qr, 520, 800, 96);
+      T(ctx, "SCAN TO VERIFY", 568, 922, { size: 12, color: NAVY, weight: "800", align: "center", ls: 1.5 });
+    }
     T(ctx, "Thank you for your payment • Computer-generated document, valid without a physical stamp.", 780, 948, { size: 13, color: MUTED, weight: "500", align: "center", maxWidth: 900, min: 9 });
 
     /* footer */
@@ -287,16 +335,28 @@
     T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2, H - 24, { size: 19, color: "#fff", align: "center", maxWidth: 480 });
     T(ctx, `✉ ${CONTACT.email}`, W - 60, H - 24, { size: 19, color: "#fff", align: "right", maxWidth: 400 });
     ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(8, 8, W - 16, H - 16);
+
+    /* tracing watermark (view-only copies): who looked at it and when */
+    if (opts.watermark) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+      ctx.globalAlpha = 0.085; ctx.fillStyle = NAVY; ctx.font = `800 20px ${SANS}`; ctx.textBaseline = "middle";
+      const tw = ctx.measureText(opts.watermark).width + 70;
+      ctx.rotate(-0.42);
+      for (let y = -400, row = 0; y < H + 600; y += 86, row++) for (let x = -700 + (row % 2) * tw / 2; x < W + 700; x += tw) ctx.fillText(opts.watermark, x, y);
+      ctx.restore();
+    }
   }
 
   /* ---------- public: render / download ---------- */
-  async function render(kind, data) {
+  async function render(kind, data, opts) {
+    opts = opts || {};
     await ensureFonts();
     const logo = await getLogo();
     const m = kind === "invoice" ? invoiceModel(data || {}) : paymentModel(data || {});
     const canvas = document.createElement("canvas"); canvas.width = W * SCALE; canvas.height = H * SCALE;
     const ctx = canvas.getContext("2d", { alpha: false }); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    draw(ctx, m, logo); canvas._model = m; return canvas;
+    const qr = m.verifyUrl ? await getQR(m.verifyUrl) : null;
+    draw(ctx, m, logo, { qr, watermark: opts.watermark || "" }); canvas._model = m; return canvas;
   }
   function baseName(kind, canvas, data) {
     const m = canvas._model; return `GAAWOW-${kind === "invoice" ? "Invoice" : "Receipt"}-${safe(m.num)}-${safe(data.student_name)}`;
@@ -321,44 +381,77 @@
   }
 
   /* ---------- preview overlay ---------- */
-  async function preview(kind, data) {
+  async function preview(kind, data, opts) {
+    opts = opts || {};
+    const viewOnly = !!opts.viewOnly;
     const old = document.getElementById("gaawowReceiptOverlay"); if (old) old.remove();
     const ov = document.createElement("div"); ov.id = "gaawowReceiptOverlay";
-    ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(5,15,45,.88);overflow:auto;padding:14px;font-family:Arial,sans-serif";
+    ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(5,15,45,.88);overflow:auto;padding:14px;font-family:Arial,sans-serif" + (viewOnly ? ";-webkit-user-select:none;user-select:none;-webkit-touch-callout:none" : "");
+    const btn = (a, bg, fg, label) => `<button data-a="${a}" style="flex:1;min-width:100px;border:0;border-radius:8px;padding:12px;font-weight:800;background:${bg};color:${fg};cursor:pointer">${label}</button>`;
     ov.innerHTML = `
-      <div style="max-width:820px;margin:0 auto">
+      <div style="max-width:980px;margin:0 auto">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;position:sticky;top:0;z-index:2;background:rgba(5,15,45,.95);padding:8px 0">
-          <button data-a="png" style="flex:1;min-width:120px;border:0;border-radius:8px;padding:12px;font-weight:800;background:#16A34A;color:#fff;cursor:pointer">⬇ Download PNG</button>
-          <button data-a="pdf" style="flex:1;min-width:120px;border:0;border-radius:8px;padding:12px;font-weight:800;background:#D4AF37;color:#111827;cursor:pointer">⬇ Download PDF</button>
-          <button data-a="print" style="flex:1;min-width:100px;border:0;border-radius:8px;padding:12px;font-weight:800;background:#e5e7eb;color:#111827;cursor:pointer">Print</button>
-          <button data-a="close" style="flex:1;min-width:90px;border:0;border-radius:8px;padding:12px;font-weight:800;background:#B91C1C;color:#fff;cursor:pointer">Close</button>
+          ${viewOnly ? `<div style="flex:3;color:#F2D472;font-weight:700;font-size:12px;align-self:center">👁 View only — download, print iyo screenshot lama oggola.</div>` : btn("png", "#16A34A", "#fff", "⬇ Download PNG") + btn("pdf", "#D4AF37", "#111827", "⬇ Download PDF") + btn("print", "#e5e7eb", "#111827", "Print")}
+          ${btn("close", "#B91C1C", "#fff", "Close")}
         </div>
         <div id="gaawowReceiptBody" style="background:#fff;border-radius:10px;overflow:hidden;min-height:200px;display:flex;align-items:center;justify-content:center;color:#0B1E63;font-weight:700">Preparing...</div>
       </div>`;
     document.body.appendChild(ov);
-    let canvas = null;
-    const close = () => ov.remove();
+
+    let canvas = null, shown = null;
+    const cleanups = [];
+    const close = () => { cleanups.forEach(f => f()); ov.remove(); };
+
+    if (viewOnly) {
+      const stop = e => e.preventDefault();
+      ["contextmenu", "dragstart", "selectstart", "copy", "cut"].forEach(t => { ov.addEventListener(t, stop); });
+      const keys = e => {
+        const k = String(e.key || "").toLowerCase();
+        if (k === "printscreen") { try { navigator.clipboard.writeText("GAAWOW — screenshots are not allowed."); } catch (x) { /* ignore */ } e.preventDefault(); }
+        if ((e.ctrlKey || e.metaKey) && ["p", "s", "c", "u"].includes(k)) e.preventDefault();
+      };
+      document.addEventListener("keydown", keys, true); cleanups.push(() => document.removeEventListener("keydown", keys, true));
+      /* hide the document whenever the page loses focus (screen-capture tools, app switcher, devtools overlays) */
+      const hide = () => { if (shown) shown.style.filter = "blur(28px)"; };
+      const reveal = () => { if (shown && document.visibilityState === "visible" && document.hasFocus()) shown.style.filter = "none"; };
+      window.addEventListener("blur", hide); window.addEventListener("focus", reveal);
+      document.addEventListener("visibilitychange", () => (document.hidden ? hide() : reveal()));
+      cleanups.push(() => { window.removeEventListener("blur", hide); window.removeEventListener("focus", reveal); });
+      const style = document.createElement("style"); style.textContent = "@media print{body *{display:none!important}}";
+      ov.appendChild(style);
+    }
+
     ov.addEventListener("click", async e => {
       if (e.target === ov) return close();
       const a = e.target?.dataset?.a; if (!a) return;
       if (a === "close") return close();
-      if (!canvas) return;
-      const btn = e.target, txt = btn.textContent; btn.disabled = true;
+      if (!canvas || viewOnly) return;
+      const b = e.target, txt = b.textContent; b.disabled = true;
       try {
         if (a === "print") printCanvas(canvas);
         else await download(kind, data, a);
-      } catch (err) { alert(err.message || "Failed"); } finally { btn.disabled = false; btn.textContent = txt; }
+      } catch (err) { alert(err.message || "Failed"); } finally { b.disabled = false; b.textContent = txt; }
     });
+
     try {
-      canvas = await render(kind, data);
+      canvas = await render(kind, data, { watermark: opts.watermark || "" });
       const body = ov.querySelector("#gaawowReceiptBody"); body.innerHTML = "";
-      const img = new Image(); img.src = canvas.toDataURL("image/png"); img.style.cssText = "width:100%;height:auto;display:block"; body.appendChild(img);
+      if (viewOnly) {
+        /* a <canvas> (not an <img>) so there is no "save image" menu */
+        const c = document.createElement("canvas"); c.width = canvas.width; c.height = canvas.height;
+        c.getContext("2d").drawImage(canvas, 0, 0);
+        c.style.cssText = "width:100%;height:auto;display:block;pointer-events:none;transition:filter .15s";
+        body.appendChild(c); shown = c;
+        canvas = null;   /* keep no downloadable copy reachable from the UI */
+      } else {
+        const img = new Image(); img.src = canvas.toDataURL("image/png"); img.style.cssText = "width:100%;height:auto;display:block"; body.appendChild(img);
+      }
     } catch (err) { ov.querySelector("#gaawowReceiptBody").textContent = "Failed: " + (err.message || err); }
   }
 
   window.GaawowReceipt = {
-    payment: d => preview("payment", d),
-    invoice: d => preview("invoice", d),
+    payment: (d, o) => preview("payment", d, o),
+    invoice: (d, o) => preview("invoice", d, o),
     render, download,
     print: async (kind, data) => printCanvas(await render(kind, data))
   };
