@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAAWOW EMS — Verify Receipt</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;font-family:Arial,Helvetica,sans-serif;color:#1f2937}
+.top{background:linear-gradient(135deg,#0B1E63,#0B4DA2);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px}
+.top img{width:42px;height:42px;object-fit:contain;background:#fff;border-radius:10px;padding:3px}.top b{font-size:19px;display:block}.top small{opacity:.85;font-size:11px}
+.wrap{max-width:560px;margin:22px auto;padding:0 16px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:22px;box-shadow:0 6px 20px rgba(0,0,0,.06);text-align:center}
+.ok{border-top:6px solid #16A34A}.bad{border-top:6px solid #DC2626}
+.icon{font-size:54px}h2{margin:8px 0;color:#0B1E63}.muted{color:#64748B;font-size:13px}
+dl{text-align:left;margin:18px 0 0;display:grid;grid-template-columns:130px 1fr;gap:9px 10px;font-size:14px}
+dt{color:#64748B;font-weight:700;font-size:12px;text-transform:uppercase;padding-top:2px}dd{margin:0;font-weight:700}
+form{display:flex;gap:8px;margin-top:16px}input{flex:1;padding:11px;border:1px solid #d1d5db;border-radius:8px;font-size:14px}
+button{border:0;border-radius:8px;background:#0B4DA2;color:#fff;font-weight:800;padding:11px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="top"><img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="GAAWOW"><div><b>GAAWOW EMS</b><small>Receipt Verification</small></div></div>
+<div class="wrap">
+  <div class="card" id="box"><div class="icon">⏳</div><h2>Checking...</h2></div>
+  <form id="f"><input id="no" placeholder="Receipt No (e.g. GR-2026-000045)"><button type="submit">Verify</button></form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  var db=supabase.createClient("https://mytyvqwrxnxpxnxpiicj.supabase.co","sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
+  var box=document.getElementById("box"), input=document.getElementById("no");
+  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+  function money(n,c){try{return new Intl.NumberFormat("en-US",{style:"currency",currency:c||"USD"}).format(Number(n||0))}catch(e){return n+" "+c}}
+  async function verify(no){
+    no=String(no||"").trim(); if(!no){box.className="card";box.innerHTML='<div class="icon">🔎</div><h2>Geli Receipt No</h2><p class="muted">Ama iskaan QR-ka rasiidka.</p>';return}
+    box.className="card";box.innerHTML='<div class="icon">⏳</div><h2>Checking...</h2>';
+    var r=await db.rpc("verify_receipt",{p_receipt_no:no});
+    if(r.error){box.className="card bad";box.innerHTML='<div class="icon">⚠️</div><h2>Verification lama sameyn karin</h2><p class="muted">'+esc(r.error.message)+'</p>';return}
+    var d=r.data||{};
+    if(!d.valid){box.className="card bad";box.innerHTML='<div class="icon">❌</div><h2>Rasiidkan lama helin</h2><p class="muted">Receipt No: '+esc(no)+'<br>Rasiidkan ma aha mid rasmi ah ama waa la beddelay.</p>';return}
+    box.className="card ok";
+    box.innerHTML='<div class="icon">✅</div><h2>Rasiid Rasmi ah — Waa Sax</h2><p class="muted">Receipt No: '+esc(d.receipt_number)+'</p><dl>'
+      +'<dt>Student</dt><dd>'+esc(d.student_name)+'</dd><dt>Student ID</dt><dd>'+esc(d.student_id)+'</dd>'
+      +'<dt>Amount</dt><dd>'+esc(money(d.amount,d.currency))+'</dd><dt>Method</dt><dd>'+esc(d.payment_method||"—")+'</dd>'
+      +'<dt>Date</dt><dd>'+esc(d.paid_at?new Date(d.paid_at).toLocaleDateString("en-GB"):"—")+'</dd><dt>Institution</dt><dd>'+esc(d.institution_name||"—")+'</dd></dl>';
+  }
+  document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();verify(input.value)});
+  var q=new URLSearchParams(location.search).get("no"); if(q){input.value=q} verify(q);
+})();
+</script>
+</body>
+</html>
