@@ -105,8 +105,8 @@
       <div style="text-align:right"><b>${cash(i.amount)}</b><div class="muted">Paid ${cash(i.paid_amount)} • Lagarawo <b style="color:${bal(i) > 0 ? "#B91C1C" : "#166534"}">${cash(bal(i))}</b></div></div></div>
       <div style="margin-top:8px"><span class="badge ${esc(String(i.status).toLowerCase())}">${esc(i.status)}</span></div>
       <div class="actions"><button class="btn btn-blue" data-v="inv" data-id="${esc(i.id)}">View</button>
-      <button class="btn btn-green" data-d="inv" data-f="png" data-id="${esc(i.id)}">Download PNG</button>
-      <button class="btn btn-gold" data-d="inv" data-f="pdf" data-id="${esc(i.id)}">Download PDF</button></div></div>`).join("")
+      ${isStaff() ? `<button class="btn btn-green" data-d="inv" data-f="png" data-id="${esc(i.id)}">Download PNG</button>
+      <button class="btn btn-gold" data-d="inv" data-f="pdf" data-id="${esc(i.id)}">Download PDF</button>` : ""}</div></div>`).join("")
       : '<div class="empty">Invoice ma jiro.</div>';
 
     $("payList").innerHTML = S.payments.length ? S.payments.map(p => {
@@ -115,7 +115,7 @@
       <div style="text-align:right"><b>${cash(p.amount, p.currency || "USD")}</b></div></div>
       <div style="margin-top:8px"><span class="badge ${esc(String(p.status).toLowerCase())}">${esc(p.status)}</span> ${official ? `<span class="muted">Receipt: ${esc(p.receipt_number)}</span>` : ""}</div>
       <div class="actions"><button class="btn btn-blue" data-v="pay" data-id="${esc(p.id)}">${official ? "View Receipt" : "View Record"}</button>
-      ${official ? `<button class="btn btn-green" data-d="pay" data-f="png" data-id="${esc(p.id)}">Download PNG</button><button class="btn btn-gold" data-d="pay" data-f="pdf" data-id="${esc(p.id)}">Download PDF</button>` : ""}</div></div>`;
+      ${official && isStaff() ? `<button class="btn btn-green" data-d="pay" data-f="png" data-id="${esc(p.id)}">Download PNG</button><button class="btn btn-gold" data-d="pay" data-f="pdf" data-id="${esc(p.id)}">Download PDF</button>` : ""}</div></div>`;
     }).join("") : '<div class="empty">Payment ma jiro.</div>';
   }
 
@@ -128,14 +128,33 @@
 
   document.addEventListener("click", async e => {
     const b = e.target.closest("button[data-id]"); if (!b || b.disabled) return;
+    if (isStudent() && b.dataset.d) return msg("Ardayga wuxuu arki karaa oo keliya — download lama oggola.", "error");
     const kind = b.dataset.v || b.dataset.d, id = b.dataset.id;
     const item = kind === "inv" ? S.invoices.find(i => i.id === id) : S.payments.find(p => p.id === id);
     if (!item || !window.GaawowReceipt) return msg("receipts.js lama soo shubin.", "error");
     const data = kind === "inv" ? invData(item) : payData(item), type = kind === "inv" ? "invoice" : "payment";
     const old = b.textContent; b.disabled = true;
-    try { if (b.dataset.v) await GaawowReceipt[type](data); else { b.textContent = "Preparing..."; await GaawowReceipt.download(type, data, b.dataset.f); } }
+    const opts = isStudent() ? { viewOnly: true, watermark: `VIEW ONLY • ${S.student.full_name} • ${S.student.student_id} • ${new Date().toLocaleString("en-GB")}` } : {};
+    try { if (b.dataset.v) await GaawowReceipt[type](data, opts); else { b.textContent = "Preparing..."; await GaawowReceipt.download(type, data, b.dataset.f); } }
     catch (err) { msg(err.message || "Failed", "error"); } finally { b.disabled = false; b.textContent = old; }
   });
+
+  /* Deterrents for student view (a browser cannot truly block screenshots). */
+  function protectStudentPage() {
+    document.body.classList.add("student-view");
+    const stop = e => { if (!e.target.closest("input,textarea")) e.preventDefault(); };
+    ["contextmenu", "copy", "cut", "dragstart", "selectstart"].forEach(t => document.addEventListener(t, stop));
+    document.addEventListener("keydown", e => {
+      const k = String(e.key || "").toLowerCase();
+      if (k === "printscreen") { try { navigator.clipboard.writeText("GAAWOW — screenshots are not allowed."); } catch (x) { /* ignore */ } e.preventDefault(); }
+      if ((e.ctrlKey || e.metaKey) && ["p", "s", "c", "u"].includes(k)) e.preventDefault();
+    }, true);
+    const main = document.querySelector("main");
+    const hide = () => { main.style.filter = "blur(24px)"; };
+    const show = () => { if (document.visibilityState === "visible" && document.hasFocus()) main.style.filter = "none"; };
+    window.addEventListener("blur", hide); window.addEventListener("focus", show);
+    document.addEventListener("visibilitychange", () => (document.hidden ? hide() : show()));
+  }
 
   $("logoutBtn").onclick = async () => { await db.auth.signOut(); location.href = "login.html"; };
   $("studentPick").onchange = e => pickStudent(e.target.value).catch(err => msg(err.message, "error"));
@@ -143,6 +162,7 @@
   (async () => {
     try {
       if (!(await auth())) return;
+      if (isStudent()) protectStudentPage();
       await loadStudentList();
       if (isStaff()) {
         $("pickBox").style.display = "block";
