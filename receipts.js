@@ -306,20 +306,31 @@
     T(ctx, m.sigRight, W - 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
     T(ctx, m.rightLabel, W - 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
     T(ctx, m.sigRight, W - 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
-    /* centre stamp: modern translucent ink stamp (rings + arc text + faint logo + status band) */
-    ctx.save(); ctx.translate(780, gy - 40); ctx.rotate(-0.1); ctx.globalAlpha = 0.72;
-    const STAMP_INK = "#12307A";
-    ctx.lineWidth = 3.5; ctx.strokeStyle = STAMP_INK; ctx.beginPath(); ctx.arc(0, 0, 74, 0, 7); ctx.stroke();
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 68, 0, 7); ctx.stroke();
-    arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL RECEIPT ★ ", 0, 0, 56, `800 11px ${SANS}`, STAMP_INK);
-    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 44, 0, 7); ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 43, 0, 7); ctx.clip(); ctx.globalAlpha = 0.38;
-    if (logo) ctx.drawImage(logo, -40, -40, 80, 80); else T(ctx, "G", 0, 20, { size: 60, family: SERIF, color: STAMP_INK, weight: "800", align: "center" });
+    /* centre stamp: professional golden seal (scalloped edge, double ring, arc text, logo, status ribbon) */
+    ctx.save(); ctx.translate(780, gy - 40); ctx.rotate(-0.08);
+    ctx.shadowColor = "rgba(120,85,10,.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 96; i++) { const r = i % 2 ? 76 : 82, a = (Math.PI * 2 * i) / 96; ctx.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+    ctx.closePath(); ctx.fillStyle = gold(ctx, -82, -82, 82, 82); ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fillStyle = gold(ctx, 70, -70, -70, 70); ctx.fill();
+    const face = ctx.createRadialGradient(-14, -18, 6, 0, 0, 66); face.addColorStop(0, "#FFF9E0"); face.addColorStop(1, "#F2DC8E");
+    ctx.beginPath(); ctx.arc(0, 0, 65, 0, 7); ctx.fillStyle = face; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = "#8A650E"; ctx.beginPath(); ctx.arc(0, 0, 65, 0, 7); ctx.stroke();
+    arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL RECEIPT ★ ", 0, 0, 54, `800 11px ${SANS}`, "#6B4D08");
+    ctx.lineWidth = 1.2; ctx.strokeStyle = "#8A650E"; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 61, 0, 7); ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 41, 0, 7); ctx.clip(); ctx.fillStyle = "#FFFDF3"; ctx.fillRect(-41, -41, 82, 82);
+    ctx.globalAlpha = 0.92;
+    if (logo) ctx.drawImage(logo, -39, -42, 78, 78); else T(ctx, "G", 0, 18, { size: 58, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
     ctx.restore();
     const word = /^PAID/.test(m.stamp.t) ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
-    ctx.rotate(-0.2);
-    rr(ctx, -62, -16, 124, 32, 4); ctx.fillStyle = "rgba(255,255,255,0.78)"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = m.stamp.c; ctx.stroke();
-    T(ctx, word, 0, 8, { size: 23, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 3, maxWidth: 108, min: 11 });
+    ctx.translate(0, 26); ctx.rotate(-0.12);
+    ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+    ctx.beginPath(); ctx.moveTo(-76, -17); ctx.lineTo(76, -17); ctx.lineTo(68, 0); ctx.lineTo(76, 17); ctx.lineTo(-76, 17); ctx.lineTo(-68, 0); ctx.closePath();
+    ctx.fillStyle = m.stamp.c; ctx.fill(); ctx.shadowColor = "transparent";
+    ctx.lineWidth = 2; ctx.strokeStyle = gold(ctx, -76, -17, 76, 17); ctx.stroke();
+    T(ctx, word, 0, 8, { size: 23, family: SERIF, color: "#fff", weight: "800", align: "center", ls: 3, maxWidth: 108, min: 11 });
     ctx.restore();
 
     /* verification QR (official receipts) */
