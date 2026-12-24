@@ -63,7 +63,7 @@ input:focus,select:focus,textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 2p
           <datalist id="methods"><option>Cash</option><option>EVC Plus</option><option>eDahab</option><option>Bank Transfer</option><option>Zaad</option></datalist></div>
         <div class="field"><label for="referenceInput">Reference / Transaction No</label>
           <input id="referenceInput" placeholder="Optional"></div>
-        <div class="field"><label for="receivedBy">Received By</label>
+        <div class="field"><label for="receivedBy">Director Signature (automatic)</label>
           <input id="receivedBy"></div>
         <div class="field"><label for="noteInput">Note</label>
           <textarea id="noteInput" rows="2" placeholder="Optional"></textarea></div>
@@ -85,8 +85,8 @@ input:focus,select:focus,textarea:focus{border-color:#0B4DA2;box-shadow:0 0 0 2p
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <!-- receipts.js = shared landscape design engine; MUST be in the same folder -->
-<script src="receipts.js?v=2" onerror="window.__missing=(window.__missing||[]).concat('receipts.js')"></script>
-<script src="receipt.js?v=2" onerror="window.__missing=(window.__missing||[]).concat('receipt.js')"></script>
+<script src="receipts.js?v=6" onerror="window.__missing=(window.__missing||[]).concat('receipts.js')"></script>
+<script src="receipt.js?v=6" onerror="window.__missing=(window.__missing||[]).concat('receipt.js')"></script>
 <script>
 /* Diagnostics: if a file is missing or crashes, say so instead of staying on "Loading..." */
 (function(){
