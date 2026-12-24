@@ -1105,6 +1105,220 @@
   }
 
   // =====================================================
+  // SCC: RECORD A NEW CLEARANCE REQUEST
+  // =====================================================
+
+  function canRecordScc() {
+    return isFinanceManager() || isSuperAdmin();
+  }
+
+  /* Graduation invoices (USD 35) that are fully PAID and not yet used by an SCC request. */
+  function sccEligibleInvoices(institutionId) {
+    const used = new Set(S.sccRequests.map(r => String(r.fee_invoice_id)));
+
+    return S.invoices.filter(i =>
+      Number(i.amount) === 35 &&
+      String(i.status || "").toLowerCase() === "paid" &&
+      Number(i.paid_amount || 0) >= 35 &&
+      !used.has(String(i.id)) &&
+      institutionAllowed(i.institution_id) &&
+      (!institutionId || String(i.institution_id) === String(institutionId))
+    );
+  }
+
+  function ensureSccRecordButton() {
+    if (!canRecordScc() || $("newSccBtn")) return;
+
+    const btn = document.createElement("button");
+    btn.id = "newSccBtn";
+    btn.type = "button";
+    btn.textContent = "+ Record SCC Request";
+    btn.style.cssText =
+      "background:#D4AF37;color:#0B1E63;border:0;border-radius:10px;" +
+      "padding:11px 16px;font-weight:800;cursor:pointer;margin:0 8px 10px 0";
+
+    const anchor = $("refreshScc");
+
+    if (anchor) anchor.insertAdjacentElement("beforebegin", btn);
+    else if ($("sccPanel")) $("sccPanel").prepend(btn);
+    else return;
+
+    btn.addEventListener("click", openSccRecord);
+  }
+
+  function closeSccRecord() {
+    const m = $("sccRecordModal");
+    if (m) m.remove();
+  }
+
+  function openSccRecord() {
+    if (!canRecordScc()) {
+      return msg("Record SCC waxaa loo oggol yahay Finance Manager iyo Super Admin.", "err");
+    }
+
+    closeSccRecord();
+
+    const modal = document.createElement("div");
+    modal.id = "sccRecordModal";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:99999;background:rgba(5,15,45,.72);" +
+      "display:flex;align-items:center;justify-content:center;padding:15px;overflow-y:auto";
+
+    const instOptions = S.inst
+      .filter(i => institutionAllowed(i.id))
+      .map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`)
+      .join("");
+
+    modal.innerHTML = `
+      <div style="width:100%;max-width:520px;background:#fff;border-radius:16px;padding:22px;
+        box-shadow:0 15px 50px rgba(0,0,0,.25);color:#0B1E63;margin:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;
+          border-bottom:2px solid #D4AF37;padding-bottom:10px;margin-bottom:14px">
+          <div>
+            <h3 style="margin:0">Record SCC Request</h3>
+            <small>Student Clearance Certificate — Finance stage</small>
+          </div>
+          <button type="button" id="sccRecClose" aria-label="Close"
+            style="border:0;background:none;font-size:25px;cursor:pointer">&times;</button>
+        </div>
+
+        <label style="display:block;font-weight:700;margin:0 0 6px">Institution</label>
+        <select id="sccRecInst" ${isSuperAdmin() ? "" : "disabled"}
+          style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:14px">
+          ${instOptions}
+        </select>
+
+        <label style="display:block;font-weight:700;margin:0 0 6px">
+          Student — Graduation Fee (USD $35, PAID)
+        </label>
+        <select id="sccRecInvoice"
+          style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:10px"></select>
+
+        <div id="sccRecInfo" style="background:#F5F7FA;border-left:4px solid #D4AF37;
+          padding:10px;border-radius:8px;font-size:12px;line-height:1.7;margin-bottom:14px"></div>
+
+        <div style="display:flex;gap:10px">
+          <button type="button" id="sccRecSave"
+            style="flex:1;background:#0B1E63;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;cursor:pointer">
+            Record Request</button>
+          <button type="button" id="sccRecCancel"
+            style="flex:1;background:#64748B;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;cursor:pointer">
+            Cancel</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(modal);
+
+    const instSel = modal.querySelector("#sccRecInst");
+    const invSel = modal.querySelector("#sccRecInvoice");
+    const info = modal.querySelector("#sccRecInfo");
+
+    if (isInstitutionUser() && S.profile.institution_id) {
+      instSel.value = S.profile.institution_id;
+    }
+
+    function refill() {
+      const rows = sccEligibleInvoices(instSel.value);
+
+      invSel.innerHTML =
+        `<option value="">${rows.length ? "Select student" : "No eligible students"}</option>` +
+        rows.map(i => {
+          const st = student(i.student_id);
+          return `<option value="${esc(i.id)}">${esc(st ? st.full_name + " (" + st.student_id + ")" : "Student")} — ${esc(i.invoice_number || "Invoice")}</option>`;
+        }).join("");
+
+      info.innerHTML = rows.length
+        ? `${rows.length} arday ayaa bixiyey Graduation Fee $35 oo weli SCC request laga samayn.`
+        : "Ardayda keliya ee bixiyey Graduation Fee-ga <b>USD $35</b> (invoice PAID ah) oo aan hore u lahayn SCC request ayaa halkan ka muuqda.";
+    }
+
+    instSel.addEventListener("change", refill);
+    refill();
+
+    modal.querySelector("#sccRecClose").onclick = closeSccRecord;
+    modal.querySelector("#sccRecCancel").onclick = closeSccRecord;
+    modal.addEventListener("click", e => { if (e.target === modal) closeSccRecord(); });
+
+    modal.querySelector("#sccRecSave").onclick = () => saveSccRequest(invSel.value);
+  }
+
+  async function saveSccRequest(invoiceId) {
+    if (S.sccSubmitting) return;
+
+    const inv = invoice(invoiceId);
+
+    if (!inv) return msg("Dooro arday iyo invoice.", "err");
+
+    if (!institutionAllowed(inv.institution_id)) {
+      return msg("Ma lihid oggolaanshaha machadkan.", "err");
+    }
+
+    if (
+      Number(inv.amount) !== 35 ||
+      String(inv.status || "").toLowerCase() !== "paid" ||
+      Number(inv.paid_amount || 0) < 35
+    ) {
+      return msg("Invoice-ku waa inuu noqdaa Graduation Fee USD $35 oo si buuxda loo bixiyey.", "err");
+    }
+
+    if (S.sccRequests.some(r => String(r.fee_invoice_id) === String(inv.id))) {
+      return msg("Invoice-kan hore ayaa SCC request loogu sameeyay.", "err");
+    }
+
+    const st = student(inv.student_id);
+
+    if (!confirm(
+      "Ma diiwaan gelinaysaa SCC Request?\n\n" +
+      "Arday: " + (st ? st.full_name : "—") + "\n" +
+      "Invoice: " + (inv.invoice_number || "—")
+    )) return;
+
+    const btn = $("sccRecSave");
+    S.sccSubmitting = true;
+    if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+
+    try {
+      const { data, error } = await db
+        .from("scc_requests")
+        .insert({
+          institution_id: inv.institution_id,
+          student_id: inv.student_id,
+          fee_invoice_id: inv.id,
+          request_status: "pending",
+          requested_by: S.user.id,
+          requested_at: new Date().toISOString()
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+
+      closeSccRecord();
+
+      await loadSccRequests();
+      renderScc();
+
+      if (!sccStep(data.id, "finance")) {
+        msg(
+          "SCC Request waa la diiwaan geliyay, laakiin Finance approval step lama abuurin. " +
+          "Database-ka waxaa u baahan trigger/RPC ka abuura approval steps.",
+          "err"
+        );
+      } else {
+        msg("SCC Request waa la diiwaan geliyay. Finance Clearance ayaa sugaya.");
+      }
+
+    } catch (e) {
+      console.error("RECORD SCC ERROR:", e);
+      msg("SCC Request lama diiwaan gelin: " + (e.message || "unknown error"), "err");
+
+    } finally {
+      S.sccSubmitting = false;
+      if (btn) { btn.disabled = false; btn.textContent = "Record Request"; }
+    }
+  }
+
+  // =====================================================
   // SCC FINANCE APPROVAL
   // =====================================================
 
@@ -2778,6 +2992,7 @@
       ensurePaymentEditModal();
 
       events();
+      ensureSccRecordButton();
 
       if (isFinanceManager() && $("backDashboard")) {
         $("backDashboard").classList.add("hidden");
