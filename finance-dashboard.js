@@ -1,4 +1,3 @@
-
 "use strict";
 
 // ============================================================
@@ -39,6 +38,10 @@ let institutionId = null;
 let invoices = [];
 let payments = [];
 let students = [];
+
+// Number of SCC / graduation requests for this institution
+// (null = not available, shows "—").
+let graduationCount = null;
 
 const $ = id => document.getElementById(id);
 
@@ -199,12 +202,13 @@ async function initializeDashboard() {
 
     currentUser = session.user;
 
+    // NOTE: the column in `profiles` is `is_active` (not `active`).
     const {
       data: profile,
       error: profileError
     } = await db
       .from("profiles")
-      .select("id, full_name, role, active, institution_id")
+      .select("id, full_name, role, is_active, institution_id")
       .eq("id", currentUser.id)
       .maybeSingle();
 
@@ -225,7 +229,7 @@ async function initializeDashboard() {
       return;
     }
 
-    if (profile.active !== true) {
+    if (profile.is_active !== true) {
       alert("Your Finance Manager account is inactive.");
 
       await db.auth.signOut();
@@ -323,6 +327,19 @@ async function loadDashboardData() {
   invoices = invoiceResult.data || [];
   payments = paymentResult.data || [];
 
+  // Graduation (SCC) requests count. If it cannot be read
+  // (RLS / missing table) the card simply shows "—".
+  try {
+    const { count, error } = await db
+      .from("scc_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("institution_id", institutionId);
+
+    graduationCount = error ? null : (count ?? 0);
+  } catch (e) {
+    graduationCount = null;
+  }
+
   renderDashboard();
 
   hideNotice("globalNotice");
@@ -357,8 +374,8 @@ function renderStatistics() {
       p => p.status === "pending"
     ).length;
 
-  // Graduation count is intentionally not fabricated.
-  $("graduationRequests").textContent = "—";
+  $("graduationRequests").textContent =
+    graduationCount === null ? "—" : graduationCount;
 }
 
 // ============================================================
