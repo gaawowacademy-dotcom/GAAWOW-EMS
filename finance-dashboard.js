@@ -38,9 +38,6 @@ let institutionId = null;
 let invoices = [];
 let payments = [];
 let students = [];
-
-// Number of SCC / graduation requests for this institution
-// (null = not available, shows "—").
 let graduationCount = null;
 
 const $ = id => document.getElementById(id);
@@ -202,7 +199,6 @@ async function initializeDashboard() {
 
     currentUser = session.user;
 
-    // NOTE: the column in `profiles` is `is_active` (not `active`).
     const {
       data: profile,
       error: profileError
@@ -327,8 +323,8 @@ async function loadDashboardData() {
   invoices = invoiceResult.data || [];
   payments = paymentResult.data || [];
 
-  // Graduation (SCC) requests count. If it cannot be read
-  // (RLS / missing table) the card simply shows "—".
+  // Graduation (SCC) requests count for this institution.
+  // If the table cannot be read, the card keeps showing "—".
   try {
     const { count, error } = await db
       .from("scc_requests")
@@ -374,6 +370,7 @@ function renderStatistics() {
       p => p.status === "pending"
     ).length;
 
+  // Real count from scc_requests (— if it could not be read).
   $("graduationRequests").textContent =
     graduationCount === null ? "—" : graduationCount;
 }
