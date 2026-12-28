@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="so"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GAAWOW Fixer</title>
+<style>body{font-family:Arial;margin:0;padding:18px;background:#F5F7FA;color:#0B1E63}input,a{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:14px;background:#fff;border:2px solid #D4AF37;border-radius:10px;color:#0B1E63;font-weight:700}pre{white-space:pre-wrap;line-height:1.6}</style></head>
+<body><h2>GAAWOW Fixer</h2><p>Dooro <b>financial.js</b> (kan weyn) ama <b>dashboard.js</b>.</p>
+<input type="file" id="f"><pre id="log"></pre><div id="out"></div>
+<script>
+const rx = s => new RegExp(s.trim().split(/\s+/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s*"));
+function sub(c, find, rep) {
+  const r = find instanceof RegExp ? find : rx(find);
+  if (!r.test(c)) throw new Error("Lama helin: " + String(find).slice(0, 70));
+  return c.replace(r, () => rep);
+}
+function fn(c, name, change) {
+  const m = new RegExp("(async\\s+)?function\\s+" + name + "\\s*\\(").exec(c);
+  if (!m) throw new Error("Function maqan: " + name);
+  let i = c.indexOf("{", m.index), d = 0;
+  for (; i < c.length; i++) {
+    if (c[i] === "{") d++;
+    if (c[i] === "}" && !--d) break;
+  }
+  return c.slice(0, m.index) + change(c.slice(m.index, i + 1)) + c.slice(i + 1);
+}
+
+const PAGED = `async function fetchPaged(build) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await build().order("id").range(from, from + 999);
+      if (error) throw error;
+      all.push(...data);
+      if (data.length < 1000) return all;
+    }
+  }
+
+  `;
+/* ka saar .limit() iyo filter-ka server-ka, kuna beddel akhris bog-bog ah */
+function paged(f, target, after) {
+  const a = f.indexOf("let q = db"), b = f.indexOf("const { data, error } = await q;");
+  const end = f.indexOf(target + " = data || [];");
+  if (a < 0 || b < 0 || end < 0) throw new Error("Lama beddeli karo: " + target);
+  let q = f.slice(a, b).replace(/\.limit\(\d+\)/, "")
+    .replace(/else if \(\$\("(filterInst|payInst)"\)\?\.value\) \{[^}]*\}/, "");
+  return f.slice(0, a) + target + " = await fetchPaged(() => {\n" + q + "return q;\n});" +
+    f.slice(end + (target + " = data || [];").length);
+}
+const byInst = (list, id) => `${list}.filter(x => !$("${id}")?.value || String(x.institution_id) === $("${id}").value)`;
+const guard = `if (!canEditPayments()) return msg("Ma lihid oggolaanshaha Review.", "err");`;
+
+function financial(c) {
+  if (c.includes("fetchPaged")) throw new Error("Faylkan horey ayaa loo saxay.");
+  if (!c.includes("loadAcademicClassData")) throw new Error("Kani waa financial.js-kii duugga ahaa. Dooro kan weyn.");
+  c = sub(c, "const esc = v =>", PAGED + "const esc = v =>");
+  c = fn(c, "loadStudents", f => paged(f, "S.students"));
+  c = fn(c, "loadInvoices", f => paged(f, "S.invoices"));
+  c = fn(c, "loadPayments", f => paged(f, "S.payments"));
+  c = fn(c, "loadAcademicClassData", f => {
+    f = f.replace(/\.limit\(\d+\)/g, "");
+    f = sub(f, /yearQuery,\s*classQuery,\s*enrollmentQuery\s*\]/, "]");
+    f = sub(f, "await Promise.all([ ]", `await Promise.all([
+        fetchPaged(() => yearQuery),
+        fetchPaged(() => classQuery),
+        fetchPaged(() => enrollmentQuery)
+      ]`);
+    f = f.replace(/if \((years|classes|enrollments)Result\.error\)[^;]*;/g, "");
+    return f.replace(/(years|classes|enrollments)Result\.data \|\| \[\]/g, "$1Result");
+  });
+  c = fn(c, "loadSccRequests", f => sub(f, /const \{ data: steps, error: stepsError \}[\s\S]*?S\.sccSteps = steps \|\| \[\];/,
+    `const steps = [];
+      for (let n = 0; n < requestIds.length; n += 100) {
+        const { data: part, error: stepsError } = await db.from("scc_approval_steps")
+          .select("id,request_id,institution_id,student_id,approval_stage,approval_status,assigned_role,signed_by,signed_at,comments,rejection_reason,created_at")
+          .in("request_id", requestIds.slice(n, n + 100));
+        if (stepsError) throw stepsError;
+        steps.push(...part);
+      }
+      S.sccSteps = steps;`));
+  c = fn(c, "renderInvoices", f => sub(f, "const rows = S.invoices.filter(", "const rows = " + byInst("S.invoices", "filterInst") + ".filter("));
+  c = fn(c, "renderPayments", f => {
+    f = sub(f, "const rows = S.payments.filter(", "const rows = " + byInst("S.payments", "payInst") + ".filter(");
+    return sub(f, /\$\{\s*pending\s*\?/, "${ canEdit ?");
+  });
+  c = fn(c, "renderStats", f => {
+    f = f.replace(/S\.invoices/g, "invs").replace(/S\.payments/g, "pays");
+    return f.replace("{", () => "{\n    const invs = " + byInst("S.invoices", "filterInst") + ";\n    const pays = " + byInst("S.payments", "payInst") + ";");
+  });
+  c = fn(c, "openReview", f => f.replace("{", () => "{\n    " + guard));
+  c = fn(c, "saveReview", f => sub(f, "event.preventDefault();", "event.preventDefault();\n    " + guard));
+  return c.replace(/"login\.html"/g, '"index.html"');
+}
+
+function dashboard(c) {
+  if (/row\.score != null/.test(c)) throw new Error("Faylkan horey ayaa loo saxay.");
+  return sub(c, "} else if ( Number.isFinite(score) &&", '} else if (\n        row.score != null && row.score !== "" &&\n        Number.isFinite(score) &&');
+}
+
+if (typeof document !== "undefined") document.getElementById("f").onchange = async e => {
+  const file = e.target.files[0], log = document.getElementById("log"), out = document.getElementById("out");
+  out.innerHTML = "";
+  if (!file) return;
+  try {
+    const src = (await file.text()).replace(/\r\n/g, "\n");
+    const isDash = src.includes("loadAcademicResults");
+    const result = isDash ? dashboard(src) : financial(src);
+    new Function(result); /* hubinta syntax-ka */
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([result], { type: "text/javascript" }));
+    a.download = isDash ? "dashboard.js" : "financial.js";
+    a.textContent = "⬇ Soo deji " + a.download + " oo la saxay";
+    out.append(a);
+    log.textContent = "✔ Waa la saxay.";
+  } catch (err) { log.textContent = "✖ " + err.message; }
+};
+</script></body></html>
