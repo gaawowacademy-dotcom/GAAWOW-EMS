@@ -1,1182 +1,222 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Finance Manager Dashboard | GAAWOW EMS</title>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-
 <style>
-:root {
-  --navy:#0B1E63;
-  --blue:#0B4DA2;
-  --gold:#D4AF37;
-  --bg:#F4F6FB;
-  --white:#FFFFFF;
-  --text:#18243B;
-  --muted:#748097;
-  --green:#16834A;
-  --red:#D94343;
-  --orange:#D98716;
-  --border:#E6EAF1;
-  --shadow:0 8px 28px rgba(11,30,99,.07);
-}
-
-* {box-sizing:border-box;margin:0;padding:0}
-
-body {
-  font-family:'Inter',sans-serif;
-  background:var(--bg);
-  color:var(--text);
-}
-
-button,input,select,textarea {font:inherit}
-button {cursor:pointer}
-
-.layout {display:flex;min-height:100vh}
-
-.sidebar {
-  width:255px;
-  background:linear-gradient(180deg,#09184F,#0B1E63 65%,#102B78);
-  color:white;
-  padding:24px 17px;
-  position:fixed;
-  top:0;bottom:0;left:0;
-  display:flex;
-  flex-direction:column;
-  z-index:20;
-  overflow-y:auto;
-}
-
-.brand {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  padding:5px 8px 27px;
-  border-bottom:1px solid rgba(255,255,255,.13);
-}
-
-.brand img {
-  width:48px;height:48px;
-  object-fit:contain;
-  background:white;
-  border-radius:12px;
-  padding:4px;
-}
-
-.brand h2 {font-size:15px;font-weight:800}
-.brand small {display:block;color:#D9C77C;font-size:10px;margin-top:4px}
-
-.nav-title {
-  color:#AAB8E2;
-  font-size:10px;
-  font-weight:700;
-  letter-spacing:1.5px;
-  padding:25px 12px 10px;
-}
-
-.nav-link {
-  display:flex;
-  align-items:center;
-  gap:13px;
-  width:100%;
-  border:0;
-  padding:13px 14px;
-  margin:3px 0;
-  color:#D9E1F7;
-  background:transparent;
-  border-radius:10px;
-  text-align:left;
-  font-size:13px;
-  font-weight:600;
-  transition:.2s;
-}
-
-.nav-link i {width:17px;text-align:center}
-
-.nav-link:hover,.nav-link.active {
-  background:rgba(255,255,255,.13);
-  color:white;
-}
-
-.nav-link.active {border-left:3px solid var(--gold)}
-
-.sidebar-bottom {margin-top:auto;padding-top:15px}
-
-.main {
-  margin-left:255px;
-  width:calc(100% - 255px);
-  padding:27px 32px 45px;
-}
-
-.topbar {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:15px;
-  margin-bottom:27px;
-}
-
-.page-heading h1 {
-  font-size:24px;
-  color:var(--navy);
-  font-weight:800;
-}
-
-.page-heading p {
-  color:var(--muted);
-  font-size:12px;
-  margin-top:6px;
-}
-
-.user-box {
-  display:flex;
-  align-items:center;
-  gap:11px;
-  background:white;
-  border:1px solid var(--border);
-  padding:9px 14px;
-  border-radius:13px;
-  box-shadow:var(--shadow);
-}
-
-.user-avatar {
-  width:36px;height:36px;
-  display:grid;place-items:center;
-  background:#EAF0FF;
-  color:var(--navy);
-  border-radius:50%;
-}
-
-.user-box strong {font-size:12px;display:block}
-.user-box small {font-size:10px;color:var(--muted)}
-
-.welcome {
-  background:linear-gradient(110deg,#0B1E63,#0B4DA2);
-  color:white;
-  padding:25px 27px;
-  border-radius:17px;
-  margin-bottom:23px;
-  position:relative;
-  overflow:hidden;
-  box-shadow:0 12px 30px rgba(11,30,99,.16);
-}
-
-.welcome:after {
-  content:"";
-  position:absolute;
-  width:220px;height:220px;
-  right:-55px;top:-110px;
-  border:35px solid rgba(255,255,255,.07);
-  border-radius:50%;
-}
-
-.welcome h2 {font-size:19px;margin-bottom:8px}
-.welcome p {font-size:12px;color:#DDE7FF;line-height:1.7}
-.welcome .gold-line {
-  width:48px;height:4px;
-  background:var(--gold);
-  border-radius:10px;
-  margin-bottom:15px;
-}
-
-.stats-grid {
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:17px;
-  margin-bottom:26px;
-}
-
-.stat-card {
-  background:white;
-  border:1px solid var(--border);
-  padding:20px;
-  border-radius:15px;
-  box-shadow:var(--shadow);
-  min-width:0;
-  transition:.2s;
-}
-
-.stat-card:hover {transform:translateY(-3px)}
-
-.stat-top {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  margin-bottom:16px;
-}
-
-.stat-icon {
-  width:42px;height:42px;
-  border-radius:12px;
-  display:grid;place-items:center;
-  font-size:17px;
-}
-
-.icon-blue {background:#E9F0FF;color:#2456B5}
-.icon-green {background:#E5F7ED;color:var(--green)}
-.icon-orange {background:#FFF3DF;color:var(--orange)}
-.icon-purple {background:#F0EAFE;color:#7650C9}
-
-.stat-card small {color:var(--muted);font-size:11px;font-weight:600}
-.stat-card h2 {font-size:25px;color:var(--navy);margin-top:7px;overflow-wrap:anywhere}
-
-.section {
-  display:none;
-  animation:fade .25s ease;
-}
-
-.section.active {display:block}
-
-@keyframes fade {
-  from {opacity:.5;transform:translateY(5px)}
-  to {opacity:1;transform:translateY(0)}
-}
-
-.section-heading {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:12px;
-  flex-wrap:wrap;
-  margin:24px 0 15px;
-}
-
-.section-heading h2 {
-  font-size:17px;
-  color:var(--navy);
-  font-weight:800;
-}
-
-.section-heading p {
-  color:var(--muted);
-  font-size:11px;
-  margin-top:5px;
-}
-
-.panel {
-  background:white;
-  border:1px solid var(--border);
-  border-radius:15px;
-  box-shadow:var(--shadow);
-  overflow:hidden;
-  margin-bottom:22px;
-}
-
-.panel-header {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  padding:18px 20px;
-  border-bottom:1px solid var(--border);
-  gap:12px;
-  flex-wrap:wrap;
-}
-
-.panel-header h3 {font-size:14px;color:var(--navy)}
-.panel-header p {font-size:11px;color:var(--muted);margin-top:4px}
-
-.table-wrap {width:100%;overflow-x:auto}
-
-table {width:100%;border-collapse:collapse;min-width:760px}
-
-th {
-  background:#F7F9FD;
-  color:#66738C;
-  font-size:10px;
-  text-transform:uppercase;
-  letter-spacing:.5px;
-  text-align:left;
-  padding:14px 16px;
-  white-space:nowrap;
-}
-
-td {
-  padding:14px 16px;
-  border-top:1px solid #EEF1F6;
-  font-size:11px;
-  color:#39465C;
-  white-space:nowrap;
-}
-
-tbody tr:hover {background:#FAFBFE}
-
-.primary-btn,.secondary-btn,.danger-btn {
-  border:0;
-  padding:10px 15px;
-  border-radius:9px;
-  font-size:11px;
-  font-weight:700;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  transition:.2s;
-}
-
-.primary-btn {
-  color:white;
-  background:linear-gradient(110deg,var(--navy),var(--blue));
-}
-
-.primary-btn:hover {filter:brightness(1.13)}
-
-.secondary-btn {
-  color:var(--navy);
-  background:#EDF2FF;
-}
-
-.danger-btn {color:white;background:var(--red)}
-.small-btn {padding:7px 10px;font-size:10px}
-
-.badge {
-  display:inline-block;
-  padding:5px 9px;
-  border-radius:30px;
-  font-size:9px;
-  font-weight:800;
-  text-transform:capitalize;
-}
-
-.badge.success {background:#E5F7ED;color:#16834A}
-.badge.pending {background:#FFF4DF;color:#A56A0B}
-.badge.failed,.badge.cancelled {background:#FDEAEA;color:#C83D3D}
-.badge.partial {background:#EAF0FF;color:#2456B5}
-.badge.neutral {background:#EEF0F4;color:#657085}
-
-.search-input {
-  width:230px;
-  max-width:100%;
-  border:1px solid var(--border);
-  background:#FAFBFD;
-  padding:10px 12px;
-  border-radius:9px;
-  outline:none;
-  font-size:11px;
-}
-
-.search-input:focus,.form-control:focus {
-  border-color:#6688D7;
-  box-shadow:0 0 0 3px rgba(11,77,162,.09);
-}
-
-.empty-state {
-  text-align:center;
-  padding:35px 15px;
-  color:var(--muted);
-  font-size:12px;
-}
-
-.empty-state i {
-  font-size:25px;
-  display:block;
-  margin-bottom:10px;
-  color:#AAB5C8;
-}
-
-.modal {
-  display:none;
-  position:fixed;
-  inset:0;
-  z-index:100;
-  background:rgba(5,15,48,.62);
-  padding:18px;
-  align-items:center;
-  justify-content:center;
-}
-
-.modal.show {display:flex}
-
-.modal-content {
-  background:white;
-  width:100%;
-  max-width:490px;
-  max-height:90vh;
-  overflow-y:auto;
-  border-radius:17px;
-  box-shadow:0 20px 70px rgba(0,0,0,.25);
-}
-
-.modal-header {
-  background:linear-gradient(110deg,var(--navy),var(--blue));
-  color:white;
-  padding:20px 22px;
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-}
-
-.modal-header h3 {font-size:15px}
-.close-modal {
-  color:white;background:transparent;border:0;font-size:20px;
-}
-
-.modal-body {padding:22px}
-
-.form-group {margin-bottom:15px}
-.form-group label {
-  display:block;
-  font-size:11px;
-  font-weight:700;
-  color:#45516A;
-  margin-bottom:7px;
-}
-
-.form-control {
-  width:100%;
-  border:1px solid var(--border);
-  border-radius:9px;
-  padding:12px;
-  outline:none;
-  background:#FCFDFF;
-  font-size:12px;
-}
-
-.form-note {
-  color:var(--muted);
-  font-size:10px;
-  line-height:1.6;
-  margin:12px 0;
-}
-
-.form-actions {
-  display:flex;
-  gap:10px;
-  justify-content:flex-end;
-  margin-top:20px;
-}
-
-.notice {
-  display:none;
-  padding:12px 14px;
-  border-radius:9px;
-  margin-bottom:15px;
-  font-size:11px;
-  line-height:1.5;
-}
-
-.notice.show {display:block}
-.notice.error {background:#FDEAEA;color:#A82C2C}
-.notice.success {background:#E5F7ED;color:#126A3A}
-.notice.info {background:#EAF0FF;color:#204B9B}
-
-#toast {
-  position:fixed;
-  bottom:22px;
-  right:22px;
-  z-index:200;
-  max-width:350px;
-  background:#14234D;
-  color:white;
-  padding:13px 18px;
-  border-radius:10px;
-  font-size:12px;
-  box-shadow:var(--shadow);
-  display:none;
-}
-
-#toast.show {display:block}
-
-.mobile-menu {
-  display:none;
-  border:0;
-  background:white;
-  color:var(--navy);
-  font-size:19px;
-  padding:8px 11px;
-  border-radius:9px;
-}
-
-.footer {
-  text-align:center;
-  color:#98A2B5;
-  font-size:10px;
-  padding:22px 0 5px;
-}
-
-.report-note {
-  padding:15px 18px;
-  color:#59677F;
-  font-size:11px;
-  line-height:1.7;
-  background:#F8FAFE;
-  border-top:1px solid var(--border);
-}
-
-.report-summary {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  padding:18px 20px;
-}
-
-.report-summary div {
-  font-size:11px;
-  color:var(--muted);
-  line-height:1.8;
-}
-
-.report-summary strong {
-  color:var(--navy);
-  display:block;
-  font-size:14px;
-  overflow-wrap:anywhere;
-}
-
-@media(max-width:1100px) {
-  .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
-@media(max-width:760px) {
-  .sidebar {
-    transform:translateX(-100%);
-    transition:.25s;
-  }
-  .sidebar.open {transform:translateX(0)}
-  .main {
-    margin-left:0;
-    width:100%;
-    padding:19px 14px 35px;
-  }
-  .mobile-menu {display:block}
-  .topbar {align-items:flex-start}
-  .page-heading h1 {font-size:19px}
-  .user-box {padding:7px}
-  .user-box small {display:none}
-  .welcome {padding:21px}
-  .stats-grid {gap:10px}
-  .stat-card {padding:15px}
-  .stat-card h2 {font-size:21px}
-  .stat-card small {font-size:10px}
-  .section-heading {margin-top:20px}
-}
-
-@media(max-width:390px) {
-  .stats-grid {grid-template-columns:1fr 1fr}
-  .user-box strong {max-width:85px;overflow:hidden;text-overflow:ellipsis}
-  .report-summary {grid-template-columns:1fr}
-}
-
-@media print {
-  body {background:white}
-  .sidebar,.topbar,.footer,.mobile-menu,
-  .section-heading button,.panel-header select,
-  #toast,#globalNotice,.no-print {
-    display:none !important;
-  }
-  .main {
-    margin:0 !important;
-    padding:0 !important;
-    width:100% !important;
-  }
-  .section {display:none !important}
-  #fee-report {display:block !important}
-  #fee-report .panel,
-  #fee-report .stat-card {
-    box-shadow:none;
-    break-inside:avoid;
-  }
-  #fee-report .stats-grid {
-    grid-template-columns:repeat(4,1fr);
-  }
-  #fee-report table {min-width:0}
-  #fee-report th,#fee-report td {
-    font-size:9px;
-    padding:8px;
-  }
-}
+:root{--navy:#0B1E63;--blue:#0B4DA2;--gold:#D4AF37;--muted:#748097;--border:#E6EAF1;--shadow:0 8px 28px rgba(11,30,99,.07)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,Arial,sans-serif;background:#F4F6FB;color:#18243B}
+button,input,select{font:inherit}button{cursor:pointer}
+.sidebar{width:255px;position:fixed;inset:0 auto 0 0;z-index:20;overflow-y:auto;display:flex;flex-direction:column;padding:24px 17px;color:#fff;background:linear-gradient(180deg,#09184F,#102B78)}
+.brand{display:flex;align-items:center;gap:12px;padding:5px 8px 24px;border-bottom:1px solid rgba(255,255,255,.13)}
+.brand img{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:12px;padding:4px}
+.brand h2{font-size:15px}.brand small{color:#D9C77C;font-size:10px}
+.nav-title{color:#AAB8E2;font-size:10px;font-weight:700;padding:22px 12px 9px}
+.nav-link{display:flex;align-items:center;gap:13px;width:100%;border:0;background:none;color:#D9E1F7;padding:13px 14px;border-radius:10px;font-size:13px;font-weight:600;text-align:left}
+.nav-link.active,.nav-link:hover{background:rgba(255,255,255,.13);color:#fff}
+.nav-link.active{border-left:3px solid var(--gold)}
+.sidebar-bottom{margin-top:auto}
+.main{margin-left:255px;padding:27px 32px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+.topbar h1{font-size:23px;color:var(--navy)}.topbar p{font-size:12px;color:var(--muted)}
+.user-box,.stat-card,.panel{background:#fff;border:1px solid var(--border);border-radius:15px;box-shadow:var(--shadow)}
+.user-box{display:flex;gap:10px;padding:10px 12px;font-size:12px;align-items:center}.user-box small{display:block;color:var(--muted);font-size:10px}
+.mobile-menu{display:none;border:0;background:#fff;color:var(--navy);font-size:19px;padding:9px 12px;border-radius:9px}
+.welcome{padding:25px;border-radius:17px;margin-bottom:22px;color:#fff;background:linear-gradient(110deg,#0B1E63,#0B4DA2)}
+.welcome h2{font-size:19px;margin-bottom:8px}.welcome p{font-size:12px;line-height:1.7;color:#DDE7FF}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.stat-card{padding:18px;min-width:0}
+.stat-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stat-card small{color:var(--muted);font-size:11px;font-weight:600}
+.stat-card h2{font-size:23px;color:var(--navy);margin-top:12px;overflow-wrap:anywhere}
+.stat-icon{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center}
+.icon-blue{background:#E9F0FF;color:#2456B5}.icon-green{background:#E5F7ED;color:#16834A}.icon-orange{background:#FFF3DF;color:#D98716}.icon-purple{background:#F0EAFE;color:#7650C9}
+.section{display:none}.section.active{display:block}
+.section-heading,.panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.section-heading{margin:22px 0 15px}.section-heading h2{font-size:17px;color:var(--navy)}.section-heading p,.panel-header p{font-size:11px;color:var(--muted);margin-top:4px}
+.panel{overflow:hidden;margin-bottom:22px}.panel-header{padding:18px;border-bottom:1px solid var(--border)}.panel-header h3{font-size:14px;color:var(--navy)}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th{background:#F7F9FD;color:#66738C;font-size:10px;text-transform:uppercase;text-align:left;padding:13px 14px;white-space:nowrap}
+td{padding:13px 14px;border-top:1px solid #EEF1F6;font-size:11px;white-space:nowrap}
+.primary-btn,.secondary-btn,.danger-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:9px;padding:10px 15px;font-size:11px;font-weight:700}
+.primary-btn{color:#fff;background:linear-gradient(110deg,var(--navy),var(--blue))}.secondary-btn{color:var(--navy);background:#EDF2FF}.danger-btn{color:#fff;background:#D94343}
+.small-btn{padding:7px 10px;font-size:10px}
+.badge{display:inline-block;padding:5px 9px;border-radius:30px;font-size:9px;font-weight:800;text-transform:capitalize;background:#EEF0F4;color:#657085}
+.badge.success{background:#E5F7ED;color:#16834A}.badge.pending{background:#FFF4DF;color:#A56A0B}.badge.failed,.badge.cancelled{background:#FDEAEA;color:#C83D3D}.badge.partial{background:#EAF0FF;color:#2456B5}
+.search-input,.form-control{border:1px solid var(--border);border-radius:9px;background:#FCFDFF;padding:11px 12px;font-size:12px;max-width:100%}
+.search-input{width:230px}.form-control{width:100%}
+.empty-state{text-align:center;padding:32px 15px;color:var(--muted);font-size:12px;white-space:normal}
+.modal{display:none;position:fixed;inset:0;z-index:100;padding:18px;background:rgba(5,15,48,.62);align-items:center;justify-content:center}.modal.show{display:flex}
+.modal-content{width:100%;max-width:490px;max-height:90vh;overflow-y:auto;background:#fff;border-radius:17px}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;color:#fff;background:var(--navy)}.modal-header h3{font-size:15px}
+.close-modal{border:0;background:none;color:#fff;font-size:22px}.modal-body{padding:22px}
+.form-group{margin-bottom:15px}.form-group label{display:block;font-size:11px;font-weight:700;margin-bottom:7px}
+.form-note{font-size:10px;color:var(--muted);line-height:1.6}.form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.notice{display:none;padding:12px 14px;border-radius:9px;margin-bottom:15px;font-size:11px}.notice.show{display:block}.notice.error{background:#FDEAEA;color:#A82C2C}.notice.success{background:#E5F7ED;color:#126A3A}.notice.info{background:#EAF0FF;color:#204B9B}
+#toast{display:none;position:fixed;bottom:22px;right:14px;max-width:90%;z-index:200;background:#14234D;color:#fff;padding:13px 18px;border-radius:10px;font-size:12px}#toast.show{display:block}
+.report-summary{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px;font-size:11px;color:var(--muted)}.report-summary strong{display:block;font-size:14px;color:var(--navy)}
+.report-note{padding:15px 18px;font-size:11px;line-height:1.7;background:#F8FAFE}
+.footer{text-align:center;color:#98A2B5;font-size:10px;padding:20px 0}
+@media(max-width:1100px){.stats-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.sidebar{transform:translateX(-100%);transition:.25s}.sidebar.open{transform:none}.main{margin:0;padding:18px 14px}.mobile-menu{display:block}.topbar h1{font-size:18px}.topbar p,.user-box small{display:none}}
+@media screen and (max-width:600px){.table-wrap thead{display:none}.table-wrap table,.table-wrap tbody,.table-wrap tr{display:block;width:100%}.table-wrap tr{padding:10px 0;border-bottom:2px solid var(--border)}.table-wrap td{display:flex;justify-content:space-between;gap:12px;border:0;padding:5px 16px;white-space:normal;text-align:right;overflow-wrap:anywhere}.table-wrap td[data-label]::before{content:attr(data-label);color:var(--muted);font-weight:700;text-align:left;white-space:nowrap}.table-wrap td.empty-state{display:block;text-align:center}}
+@media print{.sidebar,.topbar,.footer,.section-heading button,.panel-header select,#toast,#globalNotice{display:none!important}.main{margin:0;padding:0}.section{display:none!important}#fee-report{display:block!important}#fee-report .stats-grid{grid-template-columns:repeat(4,1fr)}th,td{padding:7px;font-size:9px}}
 </style>
 </head>
-
 <body>
-
-<div class="layout">
-
 <aside class="sidebar" id="sidebar">
-  <div class="brand">
-    <img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="GAAWOW Logo">
-    <div>
-      <h2>GAAWOW EMS</h2>
-      <small>FINANCE MANAGEMENT</small>
-    </div>
-  </div>
-
-  <div class="nav-title">FINANCE MENU</div>
-
-  <button class="nav-link active" data-section="overview">
-    <i class="fa-solid fa-chart-pie"></i> Overview
-  </button>
-
-  <button class="nav-link" data-section="invoices">
-    <i class="fa-solid fa-file-invoice-dollar"></i> Student Invoices
-  </button>
-
-  <button class="nav-link" data-section="payments">
-    <i class="fa-solid fa-money-bill-transfer"></i> Payments
-  </button>
-
-  <button class="nav-link" data-section="fee-report">
-    <i class="fa-solid fa-chart-column"></i> Fee Collection Report
-  </button>
-
-  <button class="nav-link" data-section="graduation">
-    <i class="fa-solid fa-graduation-cap"></i> Graduation Clearance
-  </button>
-
-  <button class="nav-link" data-section="reports">
-    <i class="fa-solid fa-chart-column"></i> Financial Reports
-  </button>
-
-  <div class="nav-title">ACCOUNT</div>
-
-  <button class="nav-link" data-section="profile">
-    <i class="fa-solid fa-user"></i> My Profile
-  </button>
-
-  <div class="sidebar-bottom">
-    <button class="nav-link" id="logoutBtn">
-      <i class="fa-solid fa-right-from-bracket"></i> Secure Logout
-    </button>
-  </div>
+<div class="brand"><img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="GAAWOW Logo"><div><h2>GAAWOW EMS</h2><small>FINANCE MANAGEMENT</small></div></div>
+<div class="nav-title">FINANCE MENU</div>
+<button class="nav-link active" data-section="overview"><i class="fa-solid fa-chart-pie"></i> Overview</button>
+<button class="nav-link" data-section="invoices"><i class="fa-solid fa-file-invoice-dollar"></i> Student Invoices</button>
+<button class="nav-link" data-section="payments"><i class="fa-solid fa-money-bill-transfer"></i> Payments</button>
+<button class="nav-link" data-section="fee-report"><i class="fa-solid fa-chart-column"></i> Fee Collection Report</button>
+<button class="nav-link" data-section="graduation"><i class="fa-solid fa-graduation-cap"></i> Graduation Clearance</button>
+<button class="nav-link" data-section="reports"><i class="fa-solid fa-chart-column"></i> Financial Reports</button>
+<div class="nav-title">ACCOUNT</div>
+<button class="nav-link" data-section="profile"><i class="fa-solid fa-user"></i> My Profile</button>
+<div class="sidebar-bottom"><button class="nav-link" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> Secure Logout</button></div>
 </aside>
-
 <main class="main">
+<header class="topbar">
+<button class="mobile-menu" id="mobileMenu" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+<div style="flex:1"><h1 id="pageTitle">Finance Overview</h1><p>GAAWOW Education Management &amp; Verification System</p></div>
+<div class="user-box"><i class="fa-solid fa-user-tie"></i><div><strong id="userName">Finance Manager</strong><small>Finance Manager</small></div></div>
+</header>
+<div id="globalNotice" class="notice"></div>
 
-  <header class="topbar">
-    <div style="display:flex;align-items:center;gap:12px">
-      <button class="mobile-menu" id="mobileMenu">
-        <i class="fa-solid fa-bars"></i>
-      </button>
-      <div class="page-heading">
-        <h1 id="pageTitle">Finance Overview</h1>
-        <p>GAAWOW Education Management & Verification System</p>
-      </div>
-    </div>
+<section class="section active" id="overview">
+<div class="welcome"><h2>Welcome to GAAWOW Finance</h2><p>Manage student invoices, review payments and monitor financial activities securely.</p></div>
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-top"><small>Total Invoices</small><div class="stat-icon icon-blue"><i class="fa-solid fa-file-invoice"></i></div></div><h2 id="totalInvoices">0</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Verified Payments</small><div class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></div></div><h2 id="verifiedPayments">0</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Pending Payments</small><div class="stat-icon icon-orange"><i class="fa-solid fa-clock"></i></div></div><h2 id="pendingPayments">0</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Graduation Requests</small><div class="stat-icon icon-purple"><i class="fa-solid fa-graduation-cap"></i></div></div><h2 id="graduationRequests">0</h2></div>
+</div>
+<div class="section-heading"><div><h2>Recent Financial Activity</h2><p>Latest payments received by your institution</p></div><button class="secondary-btn" data-goto="payments">View Payments <i class="fa-solid fa-arrow-right"></i></button></div>
+<div class="panel"><div class="panel-header"><div><h3>Recent Payments</h3><p>Payment reference and verification status</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Transaction Ref</th><th>Student</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead><tbody id="recentPaymentTable"><tr><td colspan="7" class="empty-state">Loading payments...</td></tr></tbody></table></div>
+</div>
+</section>
 
-    <div class="user-box">
-      <div class="user-avatar"><i class="fa-solid fa-user-tie"></i></div>
-      <div>
-        <strong id="userName">Finance Manager</strong>
-        <small>Finance Manager</small>
-      </div>
-    </div>
-  </header>
+<section class="section" id="invoices">
+<div class="section-heading"><div><h2>Student Invoices</h2><p>View invoices and record student payments</p></div><button class="primary-btn" id="openPaymentModal"><i class="fa-solid fa-plus"></i> Record Payment</button></div>
+<div class="panel"><div class="panel-header"><div><h3>Invoice Records</h3><p>Institution financial records</p></div><input class="search-input" id="invoiceSearch" placeholder="Search invoice or student..."></div>
+<div class="table-wrap"><table><thead><tr><th>Invoice Number</th><th>Student</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Status</th><th>Due Date</th><th>Action</th></tr></thead><tbody id="invoiceTable"><tr><td colspan="8" class="empty-state">Loading invoices...</td></tr></tbody></table></div>
+</div>
+</section>
 
-  <div id="globalNotice" class="notice"></div>
+<section class="section" id="payments">
+<div class="section-heading"><div><h2>Payment Management</h2><p>Review pending payments and verify valid transactions</p></div><button class="secondary-btn" id="refreshPayments"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+<div class="panel"><div class="panel-header"><div><h3>All Payments</h3><p>Pending, successful, failed and cancelled payments</p></div><input class="search-input" id="paymentSearch" placeholder="Search reference or student..."></div>
+<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Transaction Ref</th><th>Student</th><th>Amount</th><th>Method</th><th>Status</th><th>Receipt</th><th>Date</th><th>Action</th></tr></thead><tbody id="paymentTable"><tr><td colspan="9" class="empty-state">Loading payments...</td></tr></tbody></table></div>
+</div>
+</section>
 
-  <section class="section active" id="overview">
+<section class="section" id="fee-report">
+<div class="section-heading"><div><h2>Fee Collection Report</h2><p>Institution fee collection, outstanding balances and pending payments</p></div><button class="primary-btn" id="printFeeReport"><i class="fa-solid fa-print"></i> Print Report</button></div>
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-top"><small>Expected Fees</small><div class="stat-icon icon-blue"><i class="fa-solid fa-file-invoice-dollar"></i></div></div><h2 id="feeExpected">$0.00</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Collected</small><div class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></div></div><h2 id="feeCollected">$0.00</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Outstanding</small><div class="stat-icon icon-orange"><i class="fa-solid fa-hourglass-half"></i></div></div><h2 id="feeOutstanding">$0.00</h2></div>
+<div class="stat-card"><div class="stat-top"><small>Pending Payments</small><div class="stat-icon icon-purple"><i class="fa-solid fa-clock"></i></div></div><h2 id="feePending">$0.00</h2></div>
+</div>
+<div class="panel"><div class="panel-header"><div><h3>Collection Overview</h3><p>Summary of active invoices and payment records</p></div></div>
+<div class="report-summary">
+<div>Students with invoices<strong id="feeStudentCount">0</strong></div>
+<div>Successful payment transactions<strong id="feeSuccessfulCount">0</strong></div>
+<div>Unlinked pending payments<strong id="feeUnlinkedPending">$0.00</strong></div>
+<div>Excluded duplicate pending records<strong id="feeExcludedDuplicate">$0.00</strong></div>
+</div>
+<div class="report-note">The identified duplicate pending payment is excluded from this report’s pending total. It remains visible in Payment Management for audit purposes. Successful collections are calculated from invoice paid amounts.</div></div>
+<div class="panel"><div class="panel-header"><div><h3>Fees by Category</h3><p>Registration, Monthly, Tuition and Graduation fees</p></div><select class="search-input" id="feeReportCategory"><option value="all">All Categories</option><option value="Registration Fee">Registration Fee</option><option value="Monthly Fee">Monthly Fee</option><option value="Tuition Fee">Tuition Fee</option><option value="SCC Graduation Fee">SCC Graduation Fee</option><option value="Other / Review">Other / Review</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Fee Category</th><th>Invoices</th><th>Expected</th><th>Collected</th><th>Outstanding</th></tr></thead><tbody id="feeCategoryTable"><tr><td colspan="5" class="empty-state">Loading fee report...</td></tr></tbody></table></div>
+</div>
+<div class="panel"><div class="panel-header"><div><h3>Payment Status Summary</h3><p>The excluded duplicate is not included in these totals</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>Payment Status</th><th>Transactions</th><th>Total Amount</th></tr></thead><tbody id="feePaymentStatusTable"><tr><td colspan="3" class="empty-state">Loading payment summary...</td></tr></tbody></table></div>
+</div>
+</section>
 
-    <div class="welcome">
-      <div class="gold-line"></div>
-      <h2>Welcome to GAAWOW Finance</h2>
-      <p>Manage student invoices, review payments and monitor financial activities securely.</p>
-    </div>
+<section class="section" id="graduation">
+<div class="section-heading"><div><h2>Graduation Clearance</h2><p>Graduation fee and clearance requests</p></div></div>
+<div class="panel"><div class="empty-state">Graduation clearance records will appear here when the connected clearance workflow is enabled.</div></div>
+</section>
 
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Total Invoices</small>
-          <div class="stat-icon icon-blue"><i class="fa-solid fa-file-invoice"></i></div>
-        </div>
-        <h2 id="totalInvoices">0</h2>
-      </div>
+<section class="section" id="reports">
+<div class="section-heading"><div><h2>Financial Reports</h2><p>Summary based on the loaded invoice and payment records</p></div></div>
+<div class="stats-grid">
+<div class="stat-card"><small>Total Invoiced</small><h2 id="reportInvoiced">0</h2></div>
+<div class="stat-card"><small>Total Collected</small><h2 id="reportCollected">0</h2></div>
+<div class="stat-card"><small>Outstanding Balance</small><h2 id="reportBalance">0</h2></div>
+<div class="stat-card"><small>Successful Payments</small><h2 id="reportSuccessful">0</h2></div>
+</div>
+</section>
 
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Verified Payments</small>
-          <div class="stat-icon icon-green"><i class="fa-solid fa-circle-check"></i></div>
-        </div>
-        <h2 id="verifiedPayments">0</h2>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Pending Payments</small>
-          <div class="stat-icon icon-orange"><i class="fa-solid fa-clock"></i></div>
-        </div>
-        <h2 id="pendingPayments">0</h2>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Graduation Requests</small>
-          <div class="stat-icon icon-purple"><i class="fa-solid fa-graduation-cap"></i></div>
-        </div>
-        <h2 id="graduationRequests">0</h2>
-      </div>
-    </div>
-
-    <div class="section-heading">
-      <div>
-        <h2>Recent Financial Activity</h2>
-        <p>Latest payments received by your institution</p>
-      </div>
-      <button class="secondary-btn" data-goto="payments">
-        View Payments <i class="fa-solid fa-arrow-right"></i>
-      </button>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>Recent Payments</h3>
-          <p>Payment reference and verification status</p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Reference</th>
-              <th>Transaction Ref</th>
-              <th>Student</th>
-              <th>Amount</th>
-              <th>Method</th>
-              <th>Status</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody id="recentPaymentTable">
-            <tr><td colspan="7" class="empty-state">Loading payments...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="invoices">
-    <div class="section-heading">
-      <div>
-        <h2>Student Invoices</h2>
-        <p>View invoices and record student payments</p>
-      </div>
-      <button class="primary-btn" id="openPaymentModal">
-        <i class="fa-solid fa-plus"></i> Record Payment
-      </button>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>Invoice Records</h3>
-          <p>Institution financial records</p>
-        </div>
-        <input class="search-input" id="invoiceSearch" placeholder="Search invoice or student...">
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Invoice Number</th>
-              <th>Student</th>
-              <th>Amount</th>
-              <th>Paid</th>
-              <th>Balance</th>
-              <th>Status</th>
-              <th>Due Date</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="invoiceTable">
-            <tr><td colspan="8" class="empty-state">Loading invoices...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="payments">
-    <div class="section-heading">
-      <div>
-        <h2>Payment Management</h2>
-        <p>Review pending payments and verify valid transactions</p>
-      </div>
-      <button class="secondary-btn" id="refreshPayments">
-        <i class="fa-solid fa-rotate"></i> Refresh
-      </button>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>All Payments</h3>
-          <p>Pending, successful, failed and cancelled payments</p>
-        </div>
-        <input class="search-input" id="paymentSearch" placeholder="Search reference or student...">
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Reference</th>
-              <th>Transaction Ref</th>
-              <th>Student</th>
-              <th>Amount</th>
-              <th>Method</th>
-              <th>Status</th>
-              <th>Receipt</th>
-              <th>Date</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="paymentTable">
-            <tr><td colspan="9" class="empty-state">Loading payments...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- FEE COLLECTION REPORT -->
-  <section class="section" id="fee-report">
-
-    <div class="section-heading">
-      <div>
-        <h2>Fee Collection Report</h2>
-        <p>Institution fee collection, outstanding balances and pending payments</p>
-      </div>
-      <button class="primary-btn" id="printFeeReport">
-        <i class="fa-solid fa-print"></i> Print Report
-      </button>
-    </div>
-
-    <div class="stats-grid">
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Expected Fees</small>
-          <div class="stat-icon icon-blue">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-          </div>
-        </div>
-        <h2 id="feeExpected">$0.00</h2>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Collected</small>
-          <div class="stat-icon icon-green">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
-        </div>
-        <h2 id="feeCollected">$0.00</h2>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Outstanding</small>
-          <div class="stat-icon icon-orange">
-            <i class="fa-solid fa-hourglass-half"></i>
-          </div>
-        </div>
-        <h2 id="feeOutstanding">$0.00</h2>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-top">
-          <small>Pending Payments</small>
-          <div class="stat-icon icon-purple">
-            <i class="fa-solid fa-clock"></i>
-          </div>
-        </div>
-        <h2 id="feePending">$0.00</h2>
-      </div>
-
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>Collection Overview</h3>
-          <p>Summary of active invoices and payment records</p>
-        </div>
-      </div>
-
-      <div class="report-summary">
-        <div>
-          Students with invoices
-          <strong id="feeStudentCount">0</strong>
-        </div>
-        <div>
-          Successful payment transactions
-          <strong id="feeSuccessfulCount">0</strong>
-        </div>
-        <div>
-          Unlinked pending payments
-          <strong id="feeUnlinkedPending">$0.00</strong>
-        </div>
-        <div>
-          Excluded duplicate pending records
-          <strong id="feeExcludedDuplicate">$0.00</strong>
-        </div>
-      </div>
-
-      <div class="report-note">
-        The identified duplicate pending payment is excluded from this report's pending total.
-        It remains visible in Payment Management for audit purposes.
-        Successful collections are calculated from invoice paid amounts.
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>Fees by Category</h3>
-          <p>Registration, Monthly, Tuition and Graduation fees</p>
-        </div>
-
-        <select class="search-input" id="feeReportCategory">
-          <option value="all">All Categories</option>
-          <option value="Registration Fee">Registration Fee</option>
-          <option value="Monthly Fee">Monthly Fee</option>
-          <option value="Tuition Fee">Tuition Fee</option>
-          <option value="SCC Graduation Fee">SCC Graduation Fee</option>
-          <option value="Other / Review">Other / Review</option>
-        </select>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Fee Category</th>
-              <th>Invoices</th>
-              <th>Expected</th>
-              <th>Collected</th>
-              <th>Outstanding</th>
-            </tr>
-          </thead>
-          <tbody id="feeCategoryTable">
-            <tr>
-              <td colspan="5" class="empty-state">Loading fee report...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <div>
-          <h3>Payment Status Summary</h3>
-          <p>The excluded duplicate is not included in these totals</p>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Payment Status</th>
-              <th>Transactions</th>
-              <th>Total Amount</th>
-            </tr>
-          </thead>
-          <tbody id="feePaymentStatusTable">
-            <tr><td colspan="3" class="empty-state">Loading payment summary...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-  </section>
-
-  <section class="section" id="graduation">
-    <div class="section-heading">
-      <div>
-        <h2>Graduation Clearance</h2>
-        <p>Graduation fee and clearance requests</p>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="empty-state">
-        <i class="fa-solid fa-graduation-cap"></i>
-        Graduation clearance records will appear here when the connected clearance workflow is enabled.
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="reports">
-    <div class="section-heading">
-      <div>
-        <h2>Financial Reports</h2>
-        <p>Summary based on the loaded invoice and payment records</p>
-      </div>
-    </div>
-
-    <div class="stats-grid">
-      <div class="stat-card">
-        <small>Total Invoiced</small>
-        <h2 id="reportInvoiced">0</h2>
-      </div>
-      <div class="stat-card">
-        <small>Total Collected</small>
-        <h2 id="reportCollected">0</h2>
-      </div>
-      <div class="stat-card">
-        <small>Outstanding Balance</small>
-        <h2 id="reportBalance">0</h2>
-      </div>
-      <div class="stat-card">
-        <small>Successful Payments</small>
-        <h2 id="reportSuccessful">0</h2>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="profile">
-    <div class="section-heading">
-      <div>
-        <h2>My Profile</h2>
-        <p>Your authenticated finance account</p>
-      </div>
-    </div>
-    <div class="panel">
-      <div class="modal-body">
-        <div class="form-group">
-          <label>Full Name</label>
-          <input class="form-control" id="profileName" readonly>
-        </div>
-        <div class="form-group">
-          <label>Role</label>
-          <input class="form-control" value="Finance Manager" readonly>
-        </div>
-        <div class="form-group">
-          <label>Institution ID</label>
-          <input class="form-control" id="profileInstitution" readonly>
-        </div>
-        <div class="form-group">
-          <label>Account Status</label>
-          <input class="form-control" value="Active session" readonly>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <footer class="footer">
-    © GAAWOW Academy | Ilayska Aqoonta iyo Xirfadda | GAAWOW EMS
-  </footer>
-
+<section class="section" id="profile">
+<div class="section-heading"><div><h2>My Profile</h2><p>Your authenticated finance account</p></div></div>
+<div class="panel"><div class="modal-body">
+<div class="form-group"><label>Full Name</label><input class="form-control" id="profileName" readonly></div>
+<div class="form-group"><label>Role</label><input class="form-control" value="Finance Manager" readonly></div>
+<div class="form-group"><label>Institution ID</label><input class="form-control" id="profileInstitution" readonly></div>
+<div class="form-group"><label>Account Status</label><input class="form-control" value="Active session" readonly></div>
+</div></div>
+</section>
+<footer class="footer">© GAAWOW Academy | Ilayska Aqoonta iyo Xirfadda | GAAWOW EMS</footer>
 </main>
-</div>
 
-<!-- RECORD PAYMENT MODAL -->
-<div class="modal" id="paymentModal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3><i class="fa-solid fa-money-bill-wave"></i> Record Student Payment</h3>
-      <button class="close-modal" id="closePaymentModal">&times;</button>
-    </div>
-
-    <div class="modal-body">
-      <div id="paymentNotice" class="notice"></div>
-
-      <form id="recordPaymentForm">
-
-        <div class="form-group">
-          <label for="paymentInvoice">Select Invoice</label>
-          <select class="form-control" id="paymentInvoice" required>
-            <option value="">Loading invoices...</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="paymentAmount">Payment Amount</label>
-          <input class="form-control" id="paymentAmount" type="number" min="0.01" step="0.01" required placeholder="Enter amount">
-        </div>
-
-        <div class="form-group">
-          <label for="paymentMethod">Payment Method</label>
-          <select class="form-control" id="paymentMethod" required>
-            <option value="">Select method</option>
-            <option value="Cash">Cash</option>
-            <option value="EVC Plus">EVC Plus</option>
-            <option value="Zaad">Zaad</option>
-            <option value="Sahal">Sahal</option>
-            <option value="Bank Transfer">Bank Transfer</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="payerPhone">Payer Phone (Optional)</label>
-          <input class="form-control" id="payerPhone" type="tel" placeholder="Phone number">
-        </div>
-
-        <div class="form-group">
-          <label for="transactionReference">Transaction Reference (Optional)</label>
-          <input class="form-control" id="transactionReference" placeholder="Automatically generated by GAAWOW EMS">
-        </div>
-
-        <p class="form-note">
-          This action records a payment as PENDING. It does not issue a receipt or mark an invoice as paid. The payment must be reviewed and verified separately.
-        </p>
-
-        <div class="form-actions">
-          <button type="button" class="secondary-btn" id="cancelPayment">Cancel</button>
-          <button type="submit" class="primary-btn" id="submitPayment">
-            <i class="fa-solid fa-lock"></i> Record Payment
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
+<div class="modal" id="paymentModal"><div class="modal-content">
+<div class="modal-header"><h3>Record Student Payment</h3><button class="close-modal" id="closePaymentModal">&times;</button></div>
+<div class="modal-body"><div id="paymentNotice" class="notice"></div>
+<form id="recordPaymentForm">
+<div class="form-group"><label for="paymentInvoice">Select Invoice</label><select class="form-control" id="paymentInvoice" required><option value="">Loading invoices...</option></select></div>
+<div class="form-group"><label for="paymentAmount">Payment Amount</label><input class="form-control" id="paymentAmount" type="number" min="0.01" step="0.01" required placeholder="Enter amount"></div>
+<div class="form-group"><label for="paymentMethod">Payment Method</label><select class="form-control" id="paymentMethod" required><option value="">Select method</option><option value="Cash">Cash</option><option value="EVC Plus">EVC Plus</option><option value="Zaad">Zaad</option><option value="Sahal">Sahal</option><option value="Bank Transfer">Bank Transfer</option><option value="Other">Other</option></select></div>
+<div class="form-group"><label for="payerPhone">Payer Phone (Optional)</label><input class="form-control" id="payerPhone" type="tel" placeholder="Phone number"></div>
+<div class="form-group"><label for="transactionReference">Transaction Reference (Optional)</label><input class="form-control" id="transactionReference" placeholder="Automatically generated by GAAWOW EMS"></div>
+<p class="form-note">This action records a payment as PENDING. It does not issue a receipt or mark an invoice as paid. The payment must be reviewed and verified separately.</p>
+<div class="form-actions"><button type="button" class="secondary-btn" id="cancelPayment">Cancel</button><button type="submit" class="primary-btn" id="submitPayment">Record Payment</button></div>
+</form></div></div></div>
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="finance-dashboard.js?v=20261121-2"></script>
-
 <script>
-document.querySelectorAll("[data-section]").forEach(btn => {
+const byId = id => document.getElementById(id);
+document.querySelectorAll(".nav-link[data-section]").forEach(btn => {
   btn.addEventListener("click", () => {
-    const target = btn.dataset.section;
-
-    document.querySelectorAll(".section").forEach(section => {
-      section.classList.remove("active");
-    });
-
-    document.querySelectorAll(".nav-link[data-section]").forEach(link => {
-      link.classList.remove("active");
-    });
-
-    document.getElementById(target)?.classList.add("active");
+    document.querySelectorAll(".section, .nav-link[data-section]")
+      .forEach(el => el.classList.remove("active"));
+    byId(btn.dataset.section).classList.add("active");
     btn.classList.add("active");
-
-    const titles = {
-      overview: "Finance Overview",
-      invoices: "Student Invoices",
-      payments: "Payment Management",
-      "fee-report": "Fee Collection Report",
-      graduation: "Graduation Clearance",
-      reports: "Financial Reports",
-      profile: "My Profile"
-    };
-
-    document.getElementById("pageTitle").textContent =
-      titles[target] || "Finance Dashboard";
-
-    document.getElementById("sidebar").classList.remove("open");
+    byId("pageTitle").textContent = btn.textContent.trim();
+    byId("sidebar").classList.remove("open");
   });
 });
-
 document.querySelectorAll("[data-goto]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelector(
-      `[data-section="${btn.dataset.goto}"]`
-    )?.click();
-  });
+  btn.addEventListener("click", () =>
+    document.querySelector(`[data-section="${btn.dataset.goto}"]`).click());
 });
+/* Ka hortag in menu-ga laba jeer la furo/xiro */
+window.addEventListener("click", e => {
+  if (!e.target.closest("#mobileMenu")) return;
+  e.stopImmediatePropagation();
+  byId("sidebar").classList.toggle("open");
+}, true);
 
-document.getElementById("mobileMenu").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.toggle("open");
+/* Magacyada tiirarka ee muuqaalka taleefanka */
+document.querySelectorAll(".table-wrap table").forEach(table => {
+  const names = [...table.querySelectorAll("th")].map(th => th.textContent.trim());
+  const body = table.tBodies[0];
+  const label = () => [...body.rows].forEach(tr => [...tr.cells].forEach((td, i) => {
+    if (td.colSpan === 1) td.dataset.label = names[i];
+  }));
+  new MutationObserver(label).observe(body, { childList: true });
+  label();
 });
-<script src="finance-dashboard.js?v=20261121-2"></script>
-
+</script>
 </body>
 </html>
