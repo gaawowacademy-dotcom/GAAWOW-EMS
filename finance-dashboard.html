@@ -182,7 +182,7 @@ td{padding:13px 14px;border-top:1px solid #EEF1F6;font-size:11px;white-space:now
 </form></div></div></div>
 <div id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
 <script src="finance-dashboard.js?v=20261121-2"></script>
 <script>
 const byId = id => document.getElementById(id);
@@ -217,6 +217,113 @@ document.querySelectorAll(".table-wrap table").forEach(table => {
   new MutationObserver(label).observe(body, { childList: true });
   label();
 });
+</script>
+<script>
+/* Magaca ardayga, ID-ga iyo badhamada ansixinta */
+(() => {
+  const db = window.supabase.createClient(
+    "https://mytyvqwrxnxpxnxpiicj.supabase.co",
+    "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
+  const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+  function photo(s) {
+    const key = Object.keys(s).find(k => /photo|avatar|image|picture/i.test(k) &&
+      /^(https?:|data:image)/i.test(String(s[k])));
+    const el = document.createElement(key ? "img" : "span");
+    el.style.cssText = "width:44px;height:44px;flex:none;border-radius:50%;object-fit:cover;background:#E6EAF1;border:2px solid #D4AF37";
+    if (key) {
+      el.src = s[key];
+      el.alt = "";
+      el.onerror = () => el.removeAttribute("src");
+    }
+    return el;
+  }
+
+  async function showNames(rows) {
+    const cells = rows.flatMap(tr => [...tr.cells])
+      .filter(td => UUID.test(td.textContent.trim()));
+    if (!cells.length) return;
+    const ids = [...new Set(cells.map(td => td.textContent.trim()))];
+    const { data, error } = await db.from("students")
+      .select("*").in("id", ids);
+    if (error) return console.error("Students:", error);
+    cells.forEach(td => {
+      const s = data.find(x => x.id === td.textContent.trim());
+      if (!s) return;
+      const name = document.createElement("span");
+      name.textContent = `${s.full_name} (${s.student_id})`;
+      const box = document.createElement("span");
+      box.style.cssText = "display:inline-flex;align-items:center;gap:8px;text-align:left;white-space:normal";
+      box.append(photo(s), name);
+      td.textContent = "";
+      td.append(box);
+    });
+  }
+
+  async function review(p, who, status, buttons) {
+    const word = status === "successful" ? "ANSIXINAYSAA" : "DIIDAYSAA";
+    if (!confirm(`Ma ${word} payment-kan?\n\nArday: ${who}\nLacag: ${p.amount} ${p.currency}\nRef: ${p.transaction_reference || "—"}` +
+      (status === "successful" ? "\n\nHubi in lacagta dhab ahaan lagu helay." : ""))) return;
+    let note = "";
+    if (status === "failed") {
+      note = prompt("Sababta diidmada:");
+      if (note === null) return;
+    }
+    buttons.forEach(b => b.disabled = true);
+    const { data, error } = await db.functions.invoke("review-payment", {
+      body: { payment_id: p.id, status, review_note: note }
+    });
+    if (error || data?.success !== true) {
+      alert("Waa fashilantay: " + (data?.message || error?.message || "unknown error"));
+      buttons.forEach(b => b.disabled = false);
+      return;
+    }
+    alert(status === "successful" ? "Payment waa la ansixiyay." : "Payment waa la diiday.");
+    location.reload();
+  }
+
+  async function addButtons(rows, tableId) {
+    const list = rows.filter(tr => tr.cells.length > 5 &&
+      tr.cells[5].textContent.trim().toLowerCase() === "pending");
+    if (!list.length) return;
+    const refs = list.map(tr => tr.cells[0].textContent.trim());
+    const { data, error } = await db.from("payments")
+      .select("id,payment_reference,amount,currency,transaction_reference,status")
+      .in("payment_reference", refs);
+    if (error) return console.error("Payments:", error);
+    list.forEach(tr => {
+      const p = data.find(x => x.payment_reference === tr.cells[0].textContent.trim());
+      if (!p || p.status !== "pending") return;
+      const cell = tableId === "paymentTable" ? tr.cells[8] : tr.cells[5];
+      if (!cell || cell.querySelector("button")) return;
+      const box = document.createElement("span");
+      const buttons = [["Ansixi", "successful", "primary-btn"], ["Diid", "failed", "danger-btn"]]
+        .map(([text, status, cls]) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = cls + " small-btn";
+          b.style.marginLeft = "6px";
+          b.textContent = text;
+          b.onclick = () => review(p, tr.cells[2].textContent.trim(), status, buttons);
+          box.append(b);
+          return b;
+        });
+      cell.append(box);
+    });
+  }
+
+  ["recentPaymentTable", "paymentTable", "invoiceTable"].forEach(id => {
+    const body = document.getElementById(id);
+    const run = async () => {
+      const rows = [...body.rows].filter(tr => !tr.dataset.done);
+      rows.forEach(tr => tr.dataset.done = "1");
+      await showNames(rows);
+      if (id !== "invoiceTable") await addButtons(rows, id);
+    };
+    new MutationObserver(run).observe(body, { childList: true });
+    run();
+  });
+})();
 </script>
 </body>
 </html>
