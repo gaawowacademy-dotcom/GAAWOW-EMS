@@ -1,34 +1,25 @@
+
 /* =====================================================
    GAAWOW EMS
    SCHOOL ADMIN DASHBOARD
-   File: school-dashboard.js
-   Version: 1.0
+   Version: 2.0 - LIVE STATISTICS
    ===================================================== */
 
 (() => {
   "use strict";
 
-  // ==========================================
   // 1. SUPABASE CONFIGURATION
-  // ==========================================
-
   const SUPABASE_URL =
     "https://mytyvqwrxnxpxnxpiicj.supabase.co";
 
   const SUPABASE_KEY =
     "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
 
-  // Beddel haddii login page-kaagu magac kale leeyahay.
   const LOGIN_PAGE = "index.html";
 
-  // ==========================================
   // 2. INITIALIZE SUPABASE
-  // ==========================================
-
   if (!window.supabase) {
-    showFatalError(
-      "Supabase library could not be loaded. Check your internet connection."
-    );
+    showFatalError("Supabase library could not be loaded.");
     return;
   }
 
@@ -44,10 +35,7 @@
     }
   );
 
-  // ==========================================
   // 3. HTML ELEMENTS
-  // ==========================================
-
   const adminNameElement =
     document.getElementById("adminName");
 
@@ -60,10 +48,9 @@
   const noticeElement =
     document.getElementById("dashboardNotice");
 
-  // ==========================================
-  // 4. NOTICE MESSAGE
-  // ==========================================
+  let currentInstitutionId = null;
 
+  // 4. NOTIFICATIONS
   function showNotice(message, type = "info") {
     if (!noticeElement) return;
 
@@ -81,79 +68,126 @@
   function showFatalError(message) {
     const container = document.querySelector(".container");
 
-    if (container) {
-      container.innerHTML = `
-        <section style="
-          background:white;
-          padding:25px;
-          border-radius:12px;
-          border:1px solid #f2caca;
-          color:#a32323;
-          margin-top:25px;
-          font-family:Arial,sans-serif;
-        ">
-          <h2>GAAWOW EMS Error</h2>
-          <p>${escapeHTML(message)}</p>
-          <button onclick="location.reload()" style="
-            background:#0B1E63;
-            color:white;
-            border:0;
-            padding:10px 18px;
-            border-radius:7px;
-            cursor:pointer;
-          ">Retry</button>
-        </section>
-      `;
-    }
-  }
+    if (!container) return;
 
-  function escapeHTML(value) {
-    return String(value ?? "").replace(
-      /[&<>"']/g,
-      character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-      })[character]
-    );
-  }
+    const section = document.createElement("section");
+    section.style.cssText =
+      "background:white;padding:25px;border-radius:12px;" +
+      "border:1px solid #f2caca;color:#a32323;margin-top:25px";
 
-  // ==========================================
-  // 5. REDIRECT TO LOGIN
-  // ==========================================
+    const heading = document.createElement("h2");
+    heading.textContent = "GAAWOW EMS Error";
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = message;
+
+    const button = document.createElement("button");
+    button.textContent = "Retry";
+    button.style.cssText =
+      "background:#0B1E63;color:white;border:0;" +
+      "padding:10px 18px;border-radius:7px;cursor:pointer";
+
+    button.addEventListener("click", () => location.reload());
+
+    section.append(heading, paragraph, button);
+
+    container.replaceChildren(section);
+  }
 
   function redirectToLogin() {
     window.location.replace(LOGIN_PAGE);
   }
 
-  // ==========================================
-  // 6. VERIFY SCHOOL ADMIN
-  // ==========================================
+  // 5. UPDATE STATISTIC DISPLAY
+  function updateStat(elementId, value) {
+    const element = document.getElementById(elementId);
 
+    if (element) {
+      element.textContent =
+        value === null ? "—" : Number(value).toLocaleString();
+    }
+  }
+
+  function resetStats() {
+    [
+      "studentCount",
+      "teacherCount",
+      "parentCount",
+      "departmentCount"
+    ].forEach(id => updateStat(id, null));
+  }
+
+  // 6. COUNT INSTITUTION RECORDS
+  async function countRecords(table, filters = []) {
+    let query = db
+      .from(table)
+      .select("id", {
+        count: "exact",
+        head: true
+      })
+      .eq("institution_id", currentInstitutionId);
+
+    filters.forEach(([column, value]) => {
+      query = query.eq(column, value);
+    });
+
+    const { count, error } = await query;
+
+    if (error) {
+      console.error(`Statistics error (${table}):`, error);
+      return null;
+    }
+
+    return count ?? 0;
+  }
+
+  // 7. LOAD LIVE DASHBOARD STATISTICS
+  async function loadDashboardStats() {
+    resetStats();
+
+    const results = await Promise.all([
+      countRecords("students"),
+      countRecords("profiles", [["role", "teacher"]]),
+      countRecords("profiles", [["role", "parent"]]),
+      countRecords("departments")
+    ]);
+
+    updateStat("studentCount", results[0]);
+    updateStat("teacherCount", results[1]);
+    updateStat("parentCount", results[2]);
+    updateStat("departmentCount", results[3]);
+
+    const failed = results.filter(value => value === null).length;
+
+    if (failed > 0) {
+      showNotice(
+        `${failed} dashboard statistic(s) could not be loaded. Check table permissions and schema.`,
+        "info"
+      );
+    } else {
+      hideNotice();
+    }
+
+    console.log("GAAWOW EMS live statistics loaded.");
+  }
+
+  // 8. VERIFY SCHOOL ADMIN
   async function verifySchoolAdmin() {
     try {
       showNotice("Verifying your account...", "info");
 
-      // Check current session
       const {
         data: sessionData,
         error: sessionError
       } = await db.auth.getSession();
 
-      if (sessionError) {
-        throw sessionError;
-      }
+      if (sessionError) throw sessionError;
 
-      const session = sessionData.session;
-
-      if (!session) {
+      if (!sessionData.session) {
         redirectToLogin();
         return;
       }
 
-      // Verify authenticated user
       const {
         data: userData,
         error: userError
@@ -167,10 +201,7 @@
 
       const user = userData.user;
 
-      // ======================================
-      // 7. LOAD USER PROFILE
-      // ======================================
-
+      // 9. LOAD PROFILE
       const {
         data: profile,
         error: profileError
@@ -189,11 +220,7 @@
 
       if (profileError) {
         console.error("Profile error:", profileError);
-
-        showFatalError(
-          "Unable to verify your profile. Please check your Supabase profiles permissions and RLS policies."
-        );
-
+        showFatalError("Unable to verify your profile. Check Supabase permissions.");
         return;
       }
 
@@ -203,53 +230,27 @@
         return;
       }
 
-      // ======================================
-      // 8. CHECK ROLE
-      // ======================================
-
+      // 10. CHECK ROLE
       if (profile.role !== "school_admin") {
-        showNotice(
-          "Access denied. This dashboard is only for School Admin accounts.",
-          "error"
-        );
-
+        showNotice("Access denied. School Admin accounts only.", "error");
         await db.auth.signOut();
-
         setTimeout(redirectToLogin, 2000);
         return;
       }
 
-      // ======================================
-      // 9. CHECK ACCOUNT STATUS
-      // ======================================
-
+      // 11. CHECK ACCOUNT STATUS
       if (profile.is_active !== true) {
-        showNotice(
-          "Your School Admin account is inactive. Contact Super Admin.",
-          "error"
-        );
-
+        showNotice("Your account is inactive. Contact Super Admin.", "error");
         await db.auth.signOut();
-
         setTimeout(redirectToLogin, 2500);
         return;
       }
 
-      // ======================================
-      // 10. CHECK INSTITUTION ASSIGNMENT
-      // ======================================
-
+      // 12. CHECK INSTITUTION
       if (!profile.institution_id) {
-        showFatalError(
-          "Your School Admin account has not been assigned to an institution. Contact Super Admin."
-        );
-
+        showFatalError("Your account has not been assigned to an institution.");
         return;
       }
-
-      // ======================================
-      // 11. LOAD INSTITUTION
-      // ======================================
 
       const {
         data: institution,
@@ -260,39 +261,18 @@
         .eq("id", profile.institution_id)
         .maybeSingle();
 
-      if (institutionError) {
-        console.error(
-          "Institution error:",
-          institutionError
-        );
-
-        showFatalError(
-          "Unable to load your institution. Check institutions table permissions and RLS."
-        );
-
-        return;
-      }
-
-      if (!institution) {
-        showFatalError(
-          "Your assigned institution could not be found. Contact Super Admin."
-        );
-
+      if (institutionError || !institution) {
+        console.error("Institution error:", institutionError);
+        showFatalError("Unable to load your institution.");
         return;
       }
 
       if (institution.is_active === false) {
-        showFatalError(
-          "Your institution is currently inactive. Contact Super Admin."
-        );
-
+        showFatalError("Your institution is currently inactive.");
         return;
       }
 
-      // ======================================
-      // 12. DISPLAY ADMIN INFORMATION
-      // ======================================
-
+      // 13. DISPLAY ADMIN INFORMATION
       if (adminNameElement) {
         adminNameElement.textContent =
           profile.full_name || user.email || "School Admin";
@@ -303,10 +283,8 @@
           institution.name || "Institution";
       }
 
-      hideNotice();
+      currentInstitutionId = institution.id;
 
-      // Save non-sensitive display information
-      // for this page session only.
       window.GAAWOW_SCHOOL_ADMIN = {
         userId: user.id,
         fullName: profile.full_name,
@@ -315,34 +293,25 @@
         institutionCode: institution.code
       };
 
-      console.log(
-        "GAAWOW School Admin Dashboard initialized."
-      );
+      // 14. LOAD LIVE STATISTICS
+      await loadDashboardStats();
+
+      console.log("GAAWOW School Admin initialized.");
 
     } catch (error) {
-      console.error(
-        "School Dashboard Error:",
-        error
-      );
+      console.error("School Dashboard Error:", error);
 
       showFatalError(
         error.message ||
-        "An unexpected error occurred while loading your dashboard."
+        "An unexpected error occurred."
       );
     }
   }
 
-  // ==========================================
-  // 13. LOGOUT
-  // ==========================================
-
+  // 15. LOGOUT
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {
-      const confirmed = confirm(
-        "Are you sure you want to logout?"
-      );
-
-      if (!confirmed) return;
+      if (!confirm("Are you sure you want to logout?")) return;
 
       logoutBtn.disabled = true;
       logoutBtn.textContent = "Logging out...";
@@ -360,20 +329,20 @@
         logoutBtn.disabled = false;
         logoutBtn.textContent = "Logout";
 
-        showNotice(
-          "Logout failed. Please try again.",
-          "error"
-        );
+        showNotice("Logout failed. Please try again.", "error");
       }
     });
   }
 
-  // ==========================================
-  // 14. START DASHBOARD
-  // ==========================================
-
-  document.addEventListener("DOMContentLoaded", () => {
+  // 16. START DASHBOARD
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      verifySchoolAdmin,
+      { once: true }
+    );
+  } else {
     verifySchoolAdmin();
-  });
+  }
 
 })();
