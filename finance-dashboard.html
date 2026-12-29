@@ -242,15 +242,22 @@ document.querySelectorAll(".table-wrap table").forEach(table => {
   }
 
   async function showNames(rows) {
-    const cells = rows.flatMap(tr => [...tr.cells])
-      .filter(td => UUID.test(td.textContent.trim()));
+    const code = td => (td.textContent.match(/\((GA-[\w-]+)\)\s*$/) || [])[1];
+    const cells = rows.flatMap(tr => [...tr.cells]).filter(td =>
+      !td.childElementCount && (UUID.test(td.textContent.trim()) || code(td)));
     if (!cells.length) return;
-    const ids = [...new Set(cells.map(td => td.textContent.trim()))];
-    const { data, error } = await db.from("students")
-      .select("*").in("id", ids);
-    if (error) return console.error("Students:", error);
+    const find = async (column, values) => {
+      if (!values.length) return [];
+      const { data, error } = await db.from("students").select("*").in(column, values);
+      if (error) console.error("Students:", error);
+      return data || [];
+    };
+    const data = (await Promise.all([
+      find("id", [...new Set(cells.map(td => td.textContent.trim()).filter(t => UUID.test(t)))]),
+      find("student_id", [...new Set(cells.map(code).filter(Boolean))])
+    ])).flat();
     cells.forEach(td => {
-      const s = data.find(x => x.id === td.textContent.trim());
+      const s = data.find(x => x.id === td.textContent.trim() || x.student_id === code(td));
       if (!s) return;
       const name = document.createElement("span");
       name.textContent = `${s.full_name} (${s.student_id})`;
