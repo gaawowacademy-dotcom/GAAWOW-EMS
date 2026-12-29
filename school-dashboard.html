@@ -23,14 +23,11 @@
   --shadow:0 8px 28px rgba(11,30,99,.07);
 }
 *{box-sizing:border-box;margin:0;padding:0}
-body{
-  font-family:Inter,Arial,sans-serif;
-  background:var(--bg);
-  color:var(--text);
-}
+body{font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
 a{text-decoration:none;color:inherit}
 button{font-family:inherit}
 .app{min-height:100vh}
+
 .sidebar{
   position:fixed;left:0;top:0;bottom:0;width:255px;
   background:var(--navy);color:white;padding:22px 15px;
@@ -53,12 +50,9 @@ button{font-family:inherit}
 .nav-link{
   display:flex;align-items:center;gap:12px;
   padding:11px 12px;border-radius:9px;margin:3px 0;
-  color:#DCE4FF;font-size:12px;font-weight:600;
-  transition:.2s;
+  color:#DCE4FF;font-size:12px;font-weight:600;transition:.2s;
 }
-.nav-link:hover,.nav-link.active{
-  background:rgba(255,255,255,.13);color:white;
-}
+.nav-link:hover,.nav-link.active{background:rgba(255,255,255,.13);color:white}
 .nav-link.active{border-left:3px solid var(--gold)}
 .nav-icon{width:20px;text-align:center;font-size:15px}
 .sidebar-footer{
@@ -66,9 +60,8 @@ button{font-family:inherit}
   margin-top:24px;padding:17px 9px 5px;
   color:#B9C5E5;font-size:10px;line-height:1.7;
 }
-.main{
-  margin-left:255px;min-height:100vh;padding:25px 30px 35px;
-}
+
+.main{margin-left:255px;min-height:100vh;padding:25px 30px 35px}
 .topbar{
   display:flex;justify-content:space-between;align-items:center;
   gap:15px;margin-bottom:24px;
@@ -86,10 +79,21 @@ button{font-family:inherit}
   display:flex;align-items:center;gap:9px;background:white;
   border:1px solid var(--border);padding:8px 12px;border-radius:12px;
 }
+
+/* ADMIN PROFILE IMAGE */
 .avatar{
-  width:34px;height:34px;border-radius:50%;background:#E9EEFF;
-  display:grid;place-items:center;color:var(--navy);font-weight:800;
+  width:40px;height:40px;min-width:40px;
+  border-radius:50%;background:#E9EEFF;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--navy);font-weight:800;font-size:15px;
+  border:2px solid var(--gold);overflow:hidden;position:relative;
 }
+.avatar img{
+  width:100%;height:100%;object-fit:cover;
+  border-radius:50%;display:none;position:absolute;inset:0;
+}
+.avatar span{display:block;position:relative;z-index:1}
+
 .admin-pill strong{display:block;font-size:11px}
 .admin-pill small{font-size:9px;color:var(--muted)}
 .logout-btn{
@@ -97,6 +101,8 @@ button{font-family:inherit}
   padding:11px 14px;border-radius:9px;font-weight:700;
   font-size:11px;cursor:pointer;
 }
+.logout-btn:disabled{opacity:.6;cursor:wait}
+
 .hero{
   background:linear-gradient(115deg,#0B1E63,#164C9B);
   color:white;border-radius:17px;padding:25px 26px;
@@ -106,18 +112,23 @@ button{font-family:inherit}
 .hero:after{
   content:"";position:absolute;width:190px;height:190px;
   border:1px solid rgba(255,255,255,.12);border-radius:50%;
-  right:45px;top:-75px;box-shadow:0 0 0 25px rgba(255,255,255,.035),
+  right:45px;top:-75px;
+  box-shadow:0 0 0 25px rgba(255,255,255,.035),
   0 0 0 50px rgba(255,255,255,.025);
 }
 .hero h2{font-size:20px;margin-bottom:9px;position:relative;z-index:1}
 .hero p{font-size:12px;color:#D9E4FF;line-height:1.7;position:relative;z-index:1}
-.hero .gold-line{width:48px;height:3px;background:var(--gold);margin-bottom:14px;border-radius:5px}
+.hero .gold-line{
+  width:48px;height:3px;background:var(--gold);
+  margin-bottom:14px;border-radius:5px;
+}
 .section-heading{
   display:flex;justify-content:space-between;align-items:center;
   margin:24px 0 13px;
 }
 .section-heading h2{font-size:15px;color:var(--navy);font-weight:800}
 .section-heading span{font-size:10px;color:var(--muted)}
+
 .overview{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
 }
@@ -135,6 +146,7 @@ button{font-family:inherit}
 .stat:nth-child(4) .stat-icon{background:#F5EDFF}
 .stat strong{display:block;font-size:22px;color:var(--navy);font-weight:800}
 .stat small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+
 .modules{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
 }
@@ -151,22 +163,21 @@ button{font-family:inherit}
 .module h3{font-size:11px;color:var(--navy);margin-bottom:5px}
 .module p{font-size:9px;color:var(--muted);line-height:1.5}
 .module-arrow{margin-left:auto;color:#A5AEC1;font-size:17px}
+
 .notice{
-  display:none;margin:0 0 17px;padding:12px 14px;border-radius:9px;
-  font-size:11px;line-height:1.6;
+  display:none;margin:0 0 17px;padding:12px 14px;
+  border-radius:9px;font-size:11px;line-height:1.6;
 }
 .notice.show{display:block}
 .notice.info{background:#EAF2FF;color:#174A91}
 .notice.error{background:#FFF0F0;color:#A52E2E}
 .notice.success{background:#EAF8F0;color:#176B3B}
-.footer{
-  text-align:center;color:#929CB0;font-size:10px;
-  padding:30px 0 5px;
-}
+.footer{text-align:center;color:#929CB0;font-size:10px;padding:30px 0 5px}
 .overlay{
-  display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
-  z-index:90;
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.45);z-index:90;
 }
+
 @media(max-width:1050px){
   .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
   .modules{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -267,7 +278,10 @@ button{font-family:inherit}
 
     <div class="top-actions">
       <div class="admin-pill">
-        <div class="avatar">A</div>
+        <div class="avatar">
+          <img id="adminAvatar" src="" alt="Admin Profile">
+          <span id="avatarFallback">A</span>
+        </div>
         <div class="admin-details">
           <strong id="adminName">Loading...</strong>
           <small>School Administrator</small>
@@ -296,22 +310,10 @@ button{font-family:inherit}
   </div>
 
   <section class="overview">
-    <div class="stat">
-      <div class="stat-icon">🎓</div>
-      <div><strong id="studentCount">Loading...</strong><small>Total Students</small></div>
-    </div>
-    <div class="stat">
-      <div class="stat-icon">👩‍🏫</div>
-      <div><strong id="teacherCount">Loading...</strong><small>Total Teachers</small></div>
-    </div>
-    <div class="stat">
-      <div class="stat-icon">👨‍👩‍👧</div>
-      <div><strong id="parentCount">Loading...</strong><small>Total Parents</small></div>
-    </div>
-    <div class="stat">
-      <div class="stat-icon">🏢</div>
-      <div><strong id="departmentCount">Loading...</strong><small>Total Departments</small></div>
-    </div>
+    <div class="stat"><div class="stat-icon">🎓</div><div><strong id="studentCount">Loading...</strong><small>Total Students</small></div></div>
+    <div class="stat"><div class="stat-icon">👩‍🏫</div><div><strong id="teacherCount">Loading...</strong><small>Total Teachers</small></div></div>
+    <div class="stat"><div class="stat-icon">👨‍👩‍👧</div><div><strong id="parentCount">Loading...</strong><small>Total Parents</small></div></div>
+    <div class="stat"><div class="stat-icon">🏢</div><div><strong id="departmentCount">Loading...</strong><small>Total Departments</small></div></div>
   </section>
 
   <div class="section-heading">
@@ -358,34 +360,38 @@ button{font-family:inherit}
 </div>
 
 <script>
+"use strict";
+
 const sidebar = document.getElementById("sidebar");
 const overlay = document.getElementById("overlay");
 const menuBtn = document.getElementById("menuBtn");
 
-function closeMenu(){
+function closeMenu() {
   sidebar.classList.remove("open");
   overlay.classList.remove("show");
 }
-menuBtn.addEventListener("click",()=>{
+
+menuBtn.addEventListener("click", () => {
   sidebar.classList.toggle("open");
   overlay.classList.toggle("show");
 });
-overlay.addEventListener("click",closeMenu);
 
-document.querySelectorAll(".nav-link").forEach(link=>{
-  link.addEventListener("click",closeMenu);
+overlay.addEventListener("click", closeMenu);
+
+document.querySelectorAll(".nav-link").forEach(link => {
+  link.addEventListener("click", closeMenu);
 });
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load",()=>{
-    navigator.serviceWorker.register("./service-worker.js").catch(err=>{
-      console.warn("Service worker registration failed:",err);
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(error => {
+      console.warn("Service worker registration failed:", error);
     });
   });
 }
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./school-dashboard.js?v=20261229"></script>
+<script src="./school-dashboard.js?v=20261230"></script>
 </body>
 </html>
