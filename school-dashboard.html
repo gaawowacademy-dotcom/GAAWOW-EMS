@@ -3,544 +3,389 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0B1E63">
-<link rel="manifest" href="./manifest.json">
-<title>GAAWOW EMS | School Admin</title>
+<title>School Admin Dashboard | GAAWOW EMS</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-:root{
- --navy:#0B1E63;
- --blue:#0B4DA2;
- --gold:#D4AF37;
- --bg:#F4F6FB;
- --white:#fff;
- --text:#17233F;
- --muted:#718096;
- --border:#E7ECF4;
+:root {
+  --navy:#0B1E63;
+  --blue:#0B4DA2;
+  --gold:#D4AF37;
+  --bg:#F4F6FB;
+  --white:#fff;
+  --text:#18233D;
+  --muted:#78839B;
+  --border:#E7EAF2;
+  --shadow:0 8px 28px rgba(11,30,99,.07);
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
 body{
- margin:0;
- font-family:Inter,Arial,sans-serif;
- background:var(--bg);
- color:var(--text);
+  font-family:Inter,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--text);
 }
-button,a{font-family:inherit}
+a{text-decoration:none;color:inherit}
+button{font-family:inherit}
+.app{min-height:100vh}
 .sidebar{
- position:fixed;
- left:0;top:0;bottom:0;
- width:255px;
- background:linear-gradient(180deg,#081747,#0B1E63);
- color:white;
- padding:22px 15px;
- overflow-y:auto;
- z-index:100;
- transition:.3s;
+  position:fixed;left:0;top:0;bottom:0;width:255px;
+  background:var(--navy);color:white;padding:22px 15px;
+  overflow-y:auto;z-index:100;transition:.25s;
 }
 .brand{
- display:flex;align-items:center;gap:12px;
- padding:5px 8px 23px;
- border-bottom:1px solid #ffffff20;
+  display:flex;align-items:center;gap:11px;
+  padding:4px 8px 23px;border-bottom:1px solid rgba(255,255,255,.13);
 }
 .brand img{
- width:48px;height:48px;
- object-fit:contain;
- background:white;
- padding:4px;border-radius:12px;
+  width:48px;height:48px;object-fit:contain;
+  background:white;border-radius:12px;padding:4px;
 }
-.brand h2{font-size:16px;margin:0 0 5px}
-.brand p{font-size:10px;margin:0;color:#c4cee9}
-.menu-title{
- font-size:10px;
- letter-spacing:1.4px;
- color:#9EACCE;
- margin:25px 10px 10px;
- font-weight:bold;
+.brand h2{font-size:16px;font-weight:800;letter-spacing:.4px}
+.brand small{display:block;color:#D4AF37;font-size:10px;margin-top:4px}
+.nav-title{
+  color:#9EABD0;font-size:10px;font-weight:700;
+  letter-spacing:1.3px;margin:23px 10px 10px;
 }
 .nav-link{
- display:flex;align-items:center;gap:12px;
- color:#D9E2F7;
- text-decoration:none;
- padding:12px 13px;
- margin:4px 0;
- border-radius:9px;
- font-size:12px;
- transition:.2s;
+  display:flex;align-items:center;gap:12px;
+  padding:11px 12px;border-radius:9px;margin:3px 0;
+  color:#DCE4FF;font-size:12px;font-weight:600;
+  transition:.2s;
 }
 .nav-link:hover,.nav-link.active{
- background:#ffffff18;
- color:white;
+  background:rgba(255,255,255,.13);color:white;
 }
-.nav-link.active{
- border-left:3px solid var(--gold);
- background:#ffffff20;
-}
-.nav-link span:first-child{
- width:22px;text-align:center;font-size:17px;
-}
+.nav-link.active{border-left:3px solid var(--gold)}
+.nav-icon{width:20px;text-align:center;font-size:15px}
 .sidebar-footer{
- margin-top:30px;
- border-top:1px solid #ffffff20;
- padding:18px 8px;
- color:#AAB8D8;
- font-size:10px;
- line-height:1.7;
+  border-top:1px solid rgba(255,255,255,.13);
+  margin-top:24px;padding:17px 9px 5px;
+  color:#B9C5E5;font-size:10px;line-height:1.7;
 }
 .main{
- margin-left:255px;
- min-height:100vh;
+  margin-left:255px;min-height:100vh;padding:25px 30px 35px;
 }
 .topbar{
- height:75px;
- background:white;
- border-bottom:1px solid var(--border);
- display:flex;align-items:center;
- justify-content:space-between;
- padding:0 30px;
- position:sticky;top:0;z-index:50;
+  display:flex;justify-content:space-between;align-items:center;
+  gap:15px;margin-bottom:24px;
 }
-.top-left{display:flex;align-items:center;gap:15px}
-.topbar h3{font-size:15px;color:var(--navy);margin:0}
-.topbar p{font-size:11px;color:var(--muted);margin:4px 0 0}
-.menu-toggle{
- display:none;
- border:0;background:#edf2ff;
- color:var(--navy);
- padding:10px;border-radius:8px;
- font-size:20px;cursor:pointer;
+.top-left{display:flex;align-items:center;gap:13px}
+.menu-btn{
+  display:none;border:0;background:white;color:var(--navy);
+  width:40px;height:40px;border-radius:10px;font-size:21px;
+  box-shadow:var(--shadow);cursor:pointer;
 }
-.top-actions{display:flex;align-items:center;gap:12px}
-.profile{
- display:flex;align-items:center;gap:10px;
- padding:7px 12px;
- background:#F5F7FB;
- border-radius:10px;
+.page-heading h1{font-size:22px;font-weight:800;color:var(--navy)}
+.page-heading p{font-size:11px;color:var(--muted);margin-top:5px}
+.top-actions{display:flex;align-items:center;gap:10px}
+.admin-pill{
+  display:flex;align-items:center;gap:9px;background:white;
+  border:1px solid var(--border);padding:8px 12px;border-radius:12px;
 }
 .avatar{
- width:34px;height:34px;
- border-radius:50%;
- background:var(--navy);
- color:white;
- display:grid;place-items:center;
- font-weight:bold;
+  width:34px;height:34px;border-radius:50%;background:#E9EEFF;
+  display:grid;place-items:center;color:var(--navy);font-weight:800;
 }
-.profile strong{font-size:11px;display:block}
-.profile small{font-size:9px;color:var(--muted)}
-.logout{
- background:#fff1f1;color:#B42318;
- border:0;padding:11px 15px;
- border-radius:8px;cursor:pointer;
- font-size:11px;font-weight:bold;
-}
-.container{
- max-width:1450px;
- padding:25px 30px;
- margin:auto;
+.admin-pill strong{display:block;font-size:11px}
+.admin-pill small{font-size:9px;color:var(--muted)}
+.logout-btn{
+  border:0;background:#FFF0F0;color:#C43B3B;
+  padding:11px 14px;border-radius:9px;font-weight:700;
+  font-size:11px;cursor:pointer;
 }
 .hero{
- background:linear-gradient(115deg,#0B1E63,#1054A5);
- color:white;
- padding:27px;
- border-radius:16px;
- position:relative;
- overflow:hidden;
- box-shadow:0 8px 25px #0b1e631c;
+  background:linear-gradient(115deg,#0B1E63,#164C9B);
+  color:white;border-radius:17px;padding:25px 26px;
+  position:relative;overflow:hidden;margin-bottom:22px;
+  box-shadow:var(--shadow);
 }
 .hero:after{
- content:"";
- position:absolute;
- width:220px;height:220px;
- border:35px solid #ffffff0c;
- border-radius:50%;
- right:-60px;top:-95px;
+  content:"";position:absolute;width:190px;height:190px;
+  border:1px solid rgba(255,255,255,.12);border-radius:50%;
+  right:45px;top:-75px;box-shadow:0 0 0 25px rgba(255,255,255,.035),
+  0 0 0 50px rgba(255,255,255,.025);
 }
-.hero h1{font-size:23px;margin:0 0 10px}
-.hero p{font-size:12px;color:#d6e1ff;margin:5px 0}
-.hero-bottom{
- display:flex;flex-wrap:wrap;
- gap:9px;margin-top:18px;
-}
-.hero-tag{
- border:1px solid #ffffff40;
- background:#ffffff12;
- padding:8px 12px;
- border-radius:7px;
- font-size:10px;
-}
+.hero h2{font-size:20px;margin-bottom:9px;position:relative;z-index:1}
+.hero p{font-size:12px;color:#D9E4FF;line-height:1.7;position:relative;z-index:1}
+.hero .gold-line{width:48px;height:3px;background:var(--gold);margin-bottom:14px;border-radius:5px}
 .section-heading{
- display:flex;align-items:center;
- justify-content:space-between;
- gap:10px;margin:30px 0 15px;
+  display:flex;justify-content:space-between;align-items:center;
+  margin:24px 0 13px;
 }
-.section-heading h2{
- color:var(--navy);
- font-size:17px;margin:0;
-}
-.section-heading p{
- font-size:10px;color:var(--muted);
- margin:5px 0 0;
-}
-.count{
- background:#e8efff;
- color:var(--blue);
- border-radius:20px;
- padding:8px 13px;
- font-size:10px;font-weight:bold;
-}
+.section-heading h2{font-size:15px;color:var(--navy);font-weight:800}
+.section-heading span{font-size:10px;color:var(--muted)}
 .overview{
- display:grid;
- grid-template-columns:repeat(4,1fr);
- gap:14px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;
 }
 .stat{
- background:white;
- padding:17px;
- border:1px solid var(--border);
- border-radius:12px;
- display:flex;align-items:center;gap:13px;
+  background:white;border:1px solid var(--border);border-radius:14px;
+  padding:17px;display:flex;align-items:center;gap:13px;
+  box-shadow:var(--shadow);min-width:0;
 }
 .stat-icon{
- width:43px;height:43px;
- border-radius:11px;
- background:#edf3ff;
- display:grid;place-items:center;
- font-size:20px;
+  width:43px;height:43px;flex-shrink:0;border-radius:12px;
+  display:grid;place-items:center;font-size:20px;background:#EEF2FF;
 }
-.stat strong{display:block;color:var(--navy);font-size:12px}
-.stat small{color:var(--muted);font-size:10px}
-.grid{
- display:grid;
- grid-template-columns:repeat(3,1fr);
- gap:14px;
+.stat:nth-child(2) .stat-icon{background:#FFF5DF}
+.stat:nth-child(3) .stat-icon{background:#E9F8F1}
+.stat:nth-child(4) .stat-icon{background:#F5EDFF}
+.stat strong{display:block;font-size:22px;color:var(--navy);font-weight:800}
+.stat small{display:block;font-size:10px;color:var(--muted);margin-top:5px}
+.modules{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
 }
-.card{
- display:flex;align-items:flex-start;
- gap:13px;
- padding:17px;
- min-height:100px;
- background:white;
- border:1px solid var(--border);
- border-radius:12px;
- text-decoration:none;
- color:var(--text);
- transition:.2s;
+.module{
+  display:flex;align-items:center;gap:13px;background:white;
+  border:1px solid var(--border);padding:16px;border-radius:13px;
+  box-shadow:var(--shadow);transition:.2s;min-width:0;
 }
-.card:hover{
- transform:translateY(-3px);
- border-color:#b8c9ec;
- box-shadow:0 9px 22px #0b1e6310;
+.module:hover{transform:translateY(-2px);border-color:#C8D2EE}
+.module-icon{
+  width:42px;height:42px;flex-shrink:0;border-radius:11px;
+  display:grid;place-items:center;background:#EEF2FF;font-size:19px;
 }
-.card-icon{
- width:43px;height:43px;
- flex-shrink:0;
- border-radius:11px;
- background:#edf3ff;
- display:grid;place-items:center;
- font-size:20px;
-}
-.card h3{
- margin:3px 0 7px;
- color:var(--navy);
- font-size:12px;
-}
-.card p{
- margin:0;
- color:var(--muted);
- font-size:10px;
- line-height:1.6;
-}
-.finance-card{border-top:3px solid var(--gold)}
-.finance-card .card-icon{background:#fff6dc}
+.module h3{font-size:11px;color:var(--navy);margin-bottom:5px}
+.module p{font-size:9px;color:var(--muted);line-height:1.5}
+.module-arrow{margin-left:auto;color:#A5AEC1;font-size:17px}
 .notice{
- display:none;
- padding:13px;
- margin:15px 0;
- border-radius:9px;
- font-size:12px;
+  display:none;margin:0 0 17px;padding:12px 14px;border-radius:9px;
+  font-size:11px;line-height:1.6;
 }
 .notice.show{display:block}
-.notice.error{background:#fff0f0;color:#a32323}
-.notice.info{background:#eaf1ff;color:#17468d}
+.notice.info{background:#EAF2FF;color:#174A91}
+.notice.error{background:#FFF0F0;color:#A52E2E}
+.notice.success{background:#EAF8F0;color:#176B3B}
 .footer{
- text-align:center;
- padding:25px;
- font-size:10px;
- color:#8793A9;
+  text-align:center;color:#929CB0;font-size:10px;
+  padding:30px 0 5px;
 }
 .overlay{
- display:none;
- position:fixed;inset:0;
- background:#0008;z-index:90;
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);
+  z-index:90;
 }
-@media(max-width:1100px){
- .grid{grid-template-columns:repeat(2,1fr)}
- .overview{grid-template-columns:repeat(2,1fr)}
+@media(max-width:1050px){
+  .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modules{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:700px){
- .sidebar{transform:translateX(-100%)}
- .sidebar.open{transform:translateX(0)}
- .overlay.show{display:block}
- .main{margin-left:0}
- .menu-toggle{display:block}
- .topbar{height:65px;padding:0 13px}
- .topbar h3{font-size:13px}
- .topbar p{display:none}
- .profile{padding:5px}
- .profile small{display:none}
- .profile strong{font-size:9px;max-width:90px;overflow:hidden}
- .logout{padding:9px;font-size:10px}
- .container{padding:17px 13px}
- .hero{padding:21px}
- .hero h1{font-size:19px}
- .grid{gap:10px}
- .card{padding:13px;gap:9px;min-height:95px}
- .card-icon{width:36px;height:36px;font-size:17px}
- .card h3{font-size:11px}
- .card p{font-size:9px}
- .stat{padding:12px;gap:9px}
- .stat-icon{width:36px;height:36px;font-size:17px}
+  .sidebar{transform:translateX(-100%);width:265px}
+  .sidebar.open{transform:translateX(0)}
+  .overlay.show{display:block}
+  .main{margin-left:0;padding:17px 14px 25px}
+  .menu-btn{display:block}
+  .page-heading h1{font-size:17px}
+  .page-heading p{font-size:10px}
+  .admin-pill{padding:6px}
+  .admin-pill .admin-details{display:none}
+  .logout-btn{padding:10px;font-size:10px}
+  .hero{padding:21px 18px}
+  .hero h2{font-size:17px}
+  .hero p{font-size:11px}
+  .modules{grid-template-columns:1fr 1fr;gap:9px}
+  .module{padding:12px;gap:9px}
+  .module-icon{width:35px;height:35px;font-size:16px}
+  .module h3{font-size:10px}
+  .module p{font-size:8px}
+  .module-arrow{display:none}
+  .stat{padding:13px;gap:9px}
+  .stat-icon{width:36px;height:36px;font-size:17px}
+  .stat strong{font-size:19px}
+  .stat small{font-size:9px}
 }
-@media(max-width:380px){
- .grid{grid-template-columns:1fr}
- .overview{gap:8px}
- .stat{padding:10px}
+@media(max-width:360px){
+  .overview{gap:8px}
+  .stat{padding:10px}
+  .stat-icon{width:31px;height:31px}
+  .modules{grid-template-columns:1fr}
 }
 </style>
 </head>
 
 <body>
+<div class="app">
 
 <aside class="sidebar" id="sidebar">
- <div class="brand">
-  <img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="GAAWOW Logo">
-  <div>
-   <h2>GAAWOW EMS</h2>
-   <p>Education Management System</p>
+  <div class="brand">
+    <img src="https://i.ibb.co/4ZCRpm30/gaawow-logo.png" alt="GAAWOW Academy Logo">
+    <div>
+      <h2>GAAWOW EMS</h2>
+      <small>SCHOOL ADMIN PORTAL</small>
+    </div>
   </div>
- </div>
 
- <div class="menu-title">MAIN MENU</div>
- <a class="nav-link active" href="school-dashboard.html"><span>⌂</span>Dashboard</a>
- <a class="nav-link" href="students.html"><span>🎓</span>Students</a>
- <a class="nav-link" href="parents.html"><span>👨‍👩‍👧</span>Parents</a>
- <a class="nav-link" href="teacher.html"><span>👩‍🏫</span>Teachers</a>
- <a class="nav-link" href="departments.html"><span>🏢</span>Departments</a>
+  <div class="nav-title">MAIN MENU</div>
+  <a class="nav-link active" href="school-dashboard.html"><span class="nav-icon">▦</span>Dashboard</a>
+  <a class="nav-link" href="students.html"><span class="nav-icon">🎓</span>Students</a>
+  <a class="nav-link" href="parents.html"><span class="nav-icon">👨‍👩‍👧</span>Parents</a>
+  <a class="nav-link" href="teacher.html"><span class="nav-icon">👩‍🏫</span>Teachers</a>
+  <a class="nav-link" href="departments.html"><span class="nav-icon">🏢</span>Departments</a>
+  <a class="nav-link" href="courses.html"><span class="nav-icon">📚</span>Courses</a>
+  <a class="nav-link" href="classes.html"><span class="nav-icon">🏫</span>Classes</a>
+  <a class="nav-link" href="enrollment.html"><span class="nav-icon">📝</span>Enrollment</a>
 
- <div class="menu-title">ACADEMIC MANAGEMENT</div>
- <a class="nav-link" href="courses.html"><span>📚</span>Courses</a>
- <a class="nav-link" href="classes.html"><span>🏛️</span>Classes</a>
- <a class="nav-link" href="enrollment.html"><span>📝</span>Enrollment</a>
- <a class="nav-link" href="lessons.html"><span>📖</span>Lessons</a>
- <a class="nav-link" href="subjects.html"><span>🧬</span>Subjects</a>
- <a class="nav-link" href="exams.html"><span>🧪</span>Exams</a>
- <a class="nav-link" href="grades.html"><span>📊</span>Grades</a>
- <a class="nav-link" href="attendance.html"><span>📅</span>Attendance</a>
+  <div class="nav-title">ACADEMIC MANAGEMENT</div>
+  <a class="nav-link" href="lessons.html"><span class="nav-icon">📖</span>Lessons</a>
+  <a class="nav-link" href="subjects.html"><span class="nav-icon">📘</span>Subjects</a>
+  <a class="nav-link" href="exams.html"><span class="nav-icon">🧾</span>Examinations</a>
+  <a class="nav-link" href="grades.html"><span class="nav-icon">📊</span>Grades</a>
+  <a class="nav-link" href="attendance.html"><span class="nav-icon">📅</span>Attendance</a>
+  <a class="nav-link" href="certificates.html"><span class="nav-icon">🏅</span>Certificates</a>
+  <a class="nav-link" href="authentication-letter.html"><span class="nav-icon">📄</span>Authentication Letters</a>
+  <a class="nav-link" href="reports.html"><span class="nav-icon">📈</span>Reports</a>
 
- <div class="menu-title">DOCUMENTS & REPORTS</div>
- <a class="nav-link" href="certificates.html"><span>📜</span>Certificates</a>
- <a class="nav-link" href="authentication-letter.html"><span>✉️</span>Authentication Letters</a>
- <a class="nav-link" href="reports.html"><span>📈</span>Reports</a>
- <a class="nav-link" href="notifications.html"><span>🔔</span>Notifications</a>
+  <div class="nav-title">FINANCE & COMMUNICATION</div>
+  <a class="nav-link" href="notifications.html"><span class="nav-icon">🔔</span>Notifications</a>
+  <a class="nav-link" href="financial.html"><span class="nav-icon">💰</span>Financial</a>
+  <a class="nav-link" href="invoices.html"><span class="nav-icon">🧾</span>Invoices</a>
+  <a class="nav-link" href="payments.html"><span class="nav-icon">💳</span>Payments</a>
 
- <div class="menu-title">FINANCE MANAGEMENT</div>
- <a class="nav-link" href="financial.html"><span>💰</span>Financial Management</a>
- <a class="nav-link" href="invoices.html"><span>🧾</span>Invoices</a>
- <a class="nav-link" href="payments.html"><span>💳</span>Payments & Receipts</a>
+  <div class="nav-title">SETTINGS</div>
+  <a class="nav-link" href="institution-settings.html"><span class="nav-icon">⚙️</span>Institution Settings</a>
 
- <div class="menu-title">SETTINGS</div>
- <a class="nav-link" href="institution-settings.html"><span>⚙️</span>Institution Settings</a>
-
- <div class="sidebar-footer">
-  GAAWOW ACADEMY<br>
-  Ilayska Aqoonta iyo Xirfadda<br>
-  © 2026 GAAWOW EMS
- </div>
+  <div class="sidebar-footer">
+    <strong>GAAWOW ACADEMY</strong><br>
+    Ilayska Aqoonta iyo Xirfadda<br>
+    Education Management System
+  </div>
 </aside>
 
 <div class="overlay" id="overlay"></div>
 
-<div class="main">
+<main class="main">
+  <header class="topbar">
+    <div class="top-left">
+      <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+      <div class="page-heading">
+        <h1>School Dashboard</h1>
+        <p>Education Management System</p>
+      </div>
+    </div>
 
-<header class="topbar">
- <div class="top-left">
-  <button class="menu-toggle" id="menuToggle" type="button">☰</button>
-  <div>
-   <h3>School Administration</h3>
-   <p>Institution Management Portal</p>
+    <div class="top-actions">
+      <div class="admin-pill">
+        <div class="avatar">A</div>
+        <div class="admin-details">
+          <strong id="adminName">Loading...</strong>
+          <small>School Administrator</small>
+        </div>
+      </div>
+      <button class="logout-btn" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div id="dashboardNotice" class="notice"></div>
+
+  <section class="hero">
+    <div class="gold-line"></div>
+    <h2>Welcome back, <span id="welcomeName">Administrator</span>!</h2>
+    <p>
+      Manage your institution, students, teachers, academic activities
+      and school operations from one central dashboard.
+      <br>
+      <strong id="schoolName">Loading institution...</strong>
+    </p>
+  </section>
+
+  <div class="section-heading">
+    <h2>Institution Overview</h2>
+    <span>Live institution statistics</span>
   </div>
- </div>
 
- <div class="top-actions">
-  <div class="profile">
-   <div class="avatar">A</div>
-   <div>
-    <strong id="adminName">Loading...</strong>
-    <small>School Administrator</small>
-   </div>
+  <section class="overview">
+    <div class="stat">
+      <div class="stat-icon">🎓</div>
+      <div><strong id="studentCount">Loading...</strong><small>Total Students</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">👩‍🏫</div>
+      <div><strong id="teacherCount">Loading...</strong><small>Total Teachers</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">👨‍👩‍👧</div>
+      <div><strong id="parentCount">Loading...</strong><small>Total Parents</small></div>
+    </div>
+    <div class="stat">
+      <div class="stat-icon">🏢</div>
+      <div><strong id="departmentCount">Loading...</strong><small>Total Departments</small></div>
+    </div>
+  </section>
+
+  <div class="section-heading">
+    <h2>Academic Management</h2>
+    <span>Manage learning activities</span>
   </div>
-  <button class="logout" id="logoutBtn" type="button">Logout</button>
- </div>
-</header>
 
-<main class="container">
+  <section class="modules">
+    <a class="module" href="students.html"><div class="module-icon">🎓</div><div><h3>Students</h3><p>Student records and profiles</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="parents.html"><div class="module-icon">👨‍👩‍👧</div><div><h3>Parents</h3><p>Parent accounts and details</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="teacher.html"><div class="module-icon">👩‍🏫</div><div><h3>Teachers</h3><p>Teacher management</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="departments.html"><div class="module-icon">🏢</div><div><h3>Departments</h3><p>Institution departments</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="courses.html"><div class="module-icon">📚</div><div><h3>Courses</h3><p>Programs and courses</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="classes.html"><div class="module-icon">🏫</div><div><h3>Classes</h3><p>Classroom organization</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="enrollment.html"><div class="module-icon">📝</div><div><h3>Enrollment</h3><p>Student registration</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="lessons.html"><div class="module-icon">📖</div><div><h3>Lessons</h3><p>Learning materials</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="subjects.html"><div class="module-icon">📘</div><div><h3>Subjects</h3><p>Subject management</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="exams.html"><div class="module-icon">🧾</div><div><h3>Examinations</h3><p>Exam management</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="grades.html"><div class="module-icon">📊</div><div><h3>Grades</h3><p>Student results</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="attendance.html"><div class="module-icon">📅</div><div><h3>Attendance</h3><p>Attendance records</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="certificates.html"><div class="module-icon">🏅</div><div><h3>Certificates</h3><p>Certificate management</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="authentication-letter.html"><div class="module-icon">📄</div><div><h3>Authentication Letters</h3><p>Official student letters</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="reports.html"><div class="module-icon">📈</div><div><h3>Reports</h3><p>Institution reports</p></div><span class="module-arrow">›</span></a>
+  </section>
 
- <section class="hero">
-  <h1>Welcome Back, <span id="welcomeName">Administrator</span>!</h1>
-  <p>Manage your institution's academic and administrative activities from one place.</p>
-  <div class="hero-bottom">
-   <span class="hero-tag" id="schoolName">Loading Institution...</span>
-   <span class="hero-tag">● SCHOOL ADMIN</span>
-   <span class="hero-tag">GAAWOW EMS PORTAL</span>
+  <div class="section-heading">
+    <h2>Finance & Administration</h2>
+    <span>Institution operations</span>
   </div>
- </section>
 
- <div id="dashboardNotice" class="notice" role="status"></div>
+  <section class="modules">
+    <a class="module" href="financial.html"><div class="module-icon">💰</div><div><h3>Financial</h3><p>Finance management</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="invoices.html"><div class="module-icon">🧾</div><div><h3>Invoices</h3><p>Student invoices</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="payments.html"><div class="module-icon">💳</div><div><h3>Payments</h3><p>Payment records</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="notifications.html"><div class="module-icon">🔔</div><div><h3>Notifications</h3><p>School announcements</p></div><span class="module-arrow">›</span></a>
+    <a class="module" href="institution-settings.html"><div class="module-icon">⚙️</div><div><h3>Institution Settings</h3><p>Manage institution details</p></div><span class="module-arrow">›</span></a>
+  </section>
 
- <div class="section-heading">
-  <div>
-   <h2>Dashboard Overview</h2>
-   <p>Quick access to your institution management modules.</p>
-  </div>
-  <span class="count">20 Modules</span>
- </div>
-
- <section class="overview">
-  <div class="stat">
-   <div class="stat-icon">🎓</div>
-   <div><strong>Student Management</strong><small>Student records</small></div>
-  </div>
-  <div class="stat">
-   <div class="stat-icon">👩‍🏫</div>
-   <div><strong>Academic Staff</strong><small>Teacher management</small></div>
-  </div>
-  <div class="stat">
-   <div class="stat-icon">📚</div>
-   <div><strong>Academic Programs</strong><small>Courses & classes</small></div>
-  </div>
-  <div class="stat">
-   <div class="stat-icon">💰</div>
-   <div><strong>Finance</strong><small>Payments & invoices</small></div>
-  </div>
- </section>
-
- <div class="section-heading">
-  <div>
-   <h2>Institution Management</h2>
-   <p>Manage all institutional operations.</p>
-  </div>
-  <span class="count">Academic Modules</span>
- </div>
-
- <section class="grid">
-
-  <a class="card" href="students.html"><span class="card-icon">🎓</span><div><h3>Students</h3><p>Manage student records and profiles.</p></div></a>
-
-  <a class="card" href="parents.html"><span class="card-icon">👨‍👩‍👧</span><div><h3>Parents</h3><p>Manage parents and guardians.</p></div></a>
-
-  <a class="card" href="teacher.html"><span class="card-icon">👩‍🏫</span><div><h3>Teachers</h3><p>Manage teachers and assignments.</p></div></a>
-
-  <a class="card" href="departments.html"><span class="card-icon">🏢</span><div><h3>Departments</h3><p>Manage academic departments.</p></div></a>
-
-  <a class="card" href="courses.html"><span class="card-icon">📚</span><div><h3>Courses</h3><p>Manage institution courses.</p></div></a>
-
-  <a class="card" href="classes.html"><span class="card-icon">🏛️</span><div><h3>Classes</h3><p>Manage classes and groups.</p></div></a>
-
-  <a class="card" href="enrollment.html"><span class="card-icon">📝</span><div><h3>Enrollment</h3><p>Manage student enrollment.</p></div></a>
-
-  <a class="card" href="lessons.html"><span class="card-icon">📖</span><div><h3>Lessons</h3><p>Manage academic lessons.</p></div></a>
-
-  <a class="card" href="subjects.html"><span class="card-icon">🧬</span><div><h3>Subjects</h3><p>Manage academic subjects.</p></div></a>
-
-  <a class="card" href="exams.html"><span class="card-icon">🧪</span><div><h3>Exams</h3><p>Prepare and manage examinations.</p></div></a>
-
-  <a class="card" href="grades.html"><span class="card-icon">📊</span><div><h3>Grades</h3><p>Manage student examination results.</p></div></a>
-
-  <a class="card" href="attendance.html"><span class="card-icon">📅</span><div><h3>Attendance</h3><p>Manage student attendance.</p></div></a>
-
-  <a class="card" href="certificates.html"><span class="card-icon">📜</span><div><h3>Certificates</h3><p>Manage student certificates.</p></div></a>
-
-  <a class="card" href="authentication-letter.html"><span class="card-icon">✉️</span><div><h3>Authentication Letters</h3><p>Issue student authentication letters.</p></div></a>
-
-  <a class="card" href="reports.html"><span class="card-icon">📈</span><div><h3>Reports</h3><p>View institutional reports.</p></div></a>
-
-  <a class="card" href="notifications.html"><span class="card-icon">🔔</span><div><h3>Notifications</h3><p>View institutional notifications.</p></div></a>
-
- </section>
-
- <div class="section-heading">
-  <div>
-   <h2>Finance Management</h2>
-   <p>Financial operations and payment control.</p>
-  </div>
-  <span class="count">Financial Modules</span>
- </div>
-
- <section class="grid">
-
-  <a class="card finance-card" href="financial.html"><span class="card-icon">💰</span><div><h3>Financial Management</h3><p>Manage invoices, payments, receipts and financial records.</p></div></a>
-
-  <a class="card finance-card" href="invoices.html"><span class="card-icon">🧾</span><div><h3>Invoice Management</h3><p>Create and manage student invoices and balances.</p></div></a>
-
-  <a class="card finance-card" href="payments.html"><span class="card-icon">💳</span><div><h3>Payments & Receipts</h3><p>Review payments and access official receipts.</p></div></a>
-
- </section>
-
- <footer class="footer">
-  GAAWOW Academy · Ilayska Aqoonta iyo Xirfadda
- </footer>
-
+  <footer class="footer">
+    © 2026 GAAWOW ACADEMY | Ilayska Aqoonta iyo Xirfadda
+    <br>GAAWOW Education Management & Verification System
+  </footer>
 </main>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./school-dashboard.js?v=20261103"></script>
-
 <script>
-(function(){
- "use strict";
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
+const menuBtn = document.getElementById("menuBtn");
 
- const sidebar=document.getElementById("sidebar");
- const overlay=document.getElementById("overlay");
- const toggle=document.getElementById("menuToggle");
-
- function closeMenu(){
+function closeMenu(){
   sidebar.classList.remove("open");
   overlay.classList.remove("show");
- }
-
- toggle.addEventListener("click",function(){
+}
+menuBtn.addEventListener("click",()=>{
   sidebar.classList.toggle("open");
   overlay.classList.toggle("show");
- });
+});
+overlay.addEventListener("click",closeMenu);
 
- overlay.addEventListener("click",closeMenu);
-
- document.querySelectorAll(".nav-link").forEach(function(link){
+document.querySelectorAll(".nav-link").forEach(link=>{
   link.addEventListener("click",closeMenu);
- });
+});
 
- // Display administrator name in welcome heading
- const observer=new MutationObserver(function(){
-  const name=document.getElementById("adminName").textContent.trim();
-  if(name && name!=="Loading..."){
-   document.getElementById("welcomeName").textContent=name;
-  }
- });
- observer.observe(document.getElementById("adminName"),{
-  childList:true,subtree:true,characterData:true
- });
-
- if("serviceWorker" in navigator){
-  window.addEventListener("load",function(){
-   navigator.serviceWorker.register("./service-worker.js")
-   .catch(function(error){
-    console.error("PWA registration failed:",error);
-   });
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./service-worker.js").catch(err=>{
+      console.warn("Service worker registration failed:",err);
+    });
   });
- }
-})();
+}
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./school-dashboard.js?v=20261229"></script>
 </body>
 </html>
