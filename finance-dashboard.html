@@ -224,6 +224,8 @@ document.querySelectorAll(".table-wrap table").forEach(table => {
   const db = window.supabase.createClient(
     "https://mytyvqwrxnxpxnxpiicj.supabase.co",
     "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
+  window.gaDb = db;
+  window.gaPhoto = s => photo(s);
   const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
   function photo(s) {
@@ -323,6 +325,137 @@ document.querySelectorAll(".table-wrap table").forEach(table => {
     new MutationObserver(run).observe(body, { childList: true });
     run();
   });
+})();
+</script>
+<script>
+/* Graduation Clearance: liiska, diiwaan gelinta iyo lacagta */
+(() => {
+  const db = window.gaDb, photo = window.gaPhoto;
+  const panel = document.querySelector("#graduation .panel");
+  let students = [], busy = false;
+
+  const el = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const usd = n => "$" + Number(n || 0).toFixed(2);
+  const owed = i => Math.max(Number(i.amount || 0) - Number(i.paid_amount || 0), 0);
+  const get = async q => { const { data, error } = await q; if (error) throw error; return data; };
+
+  function person(s) {
+    const box = el("div");
+    box.style.cssText = "display:flex;align-items:center;gap:12px;margin-bottom:10px";
+    const pic = photo(s || {});
+    pic.style.width = pic.style.height = "64px";
+    const info = el("div");
+    info.append(el("strong", s?.full_name || "Arday lama helin"), el("div", s?.student_id || "", "form-note"));
+    box.append(pic, info);
+    return box;
+  }
+
+  async function call(button, question, name, args) {
+    if (busy || !confirm(question)) return;
+    busy = true; button.disabled = true;
+    try {
+      const data = await get(db.rpc(name, args));
+      if (data?.success === false) throw new Error(data.message || "Lama dhammaystirin");
+      alert(data?.message || "Waa la diiwaan geliyay.");
+      await load();
+    } catch (e) {
+      alert("Waa fashilantay: " + e.message);
+      button.disabled = false;
+    } finally { busy = false; }
+  }
+
+  function createForm() {
+    const box = el("div", null, "modal-body");
+    const select = el("select", null, "form-control");
+    select.append(new Option("Dooro arday", ""));
+    students.forEach(s => select.append(new Option(`${s.full_name} (${s.student_id})`, s.id)));
+    const preview = el("div"); preview.style.marginTop = "12px";
+    const button = el("button", "+ Record Graduation", "primary-btn");
+    button.type = "button"; button.disabled = true;
+    let chosen;
+    select.onchange = () => {
+      chosen = students.find(s => s.id === select.value);
+      preview.replaceChildren(...(chosen ? [person(chosen)] : []));
+      button.disabled = !chosen;
+    };
+    button.onclick = () => call(button,
+      `Ma u samaynaysaa Graduation Invoice: ${chosen.full_name} (${chosen.student_id})?`,
+      "scc_finance_create_graduation_invoice_v1", { p_student_id: chosen.id, p_due_date: null });
+    box.append(el("strong", "Diiwaan geli qalin-jabin cusub"), select, preview, button);
+    return box;
+  }
+
+  function card(s, inv, req, step) {
+    const box = el("div", null, "modal-body");
+    box.style.borderTop = "2px solid #E6EAF1";
+    box.append(person(s));
+    box.append(el("p", inv
+      ? `${inv.invoice_number || "Invoice"} • Bixiyay ${usd(inv.paid_amount)} / ${usd(inv.amount)} • Haraa ${usd(owed(inv))}`
+      : "Graduation invoice ma jiro"));
+    if (req) box.append(el("p", `Codsi: ${req.request_status} • Finance: ${step?.approval_status || "—"}`, "form-note"));
+
+    if (inv && owed(inv) > 0) {
+      const amount = el("input", null, "form-control");
+      amount.type = "number"; amount.min = "0.01"; amount.step = "0.01"; amount.value = owed(inv).toFixed(2);
+      const method = el("select", null, "form-control");
+      ["Cash", "EVC Plus", "Zaad", "Sahal", "Bank Transfer", "Other"].forEach(m => method.append(new Option(m)));
+      const phone = el("input", null, "form-control"); phone.placeholder = "Taleefanka bixiyaha (ikhtiyaari)";
+      const ref = el("input", null, "form-control"); ref.placeholder = "Transaction Ref (ikhtiyaari)";
+      const button = el("button", "Record Graduation Payment", "primary-btn");
+      button.type = "button";
+      button.onclick = () => {
+        const n = Number(amount.value);
+        if (!(n > 0) || n > owed(inv) + 0.001) return alert("Geli lacag sax ah oo aan ka badnayn haraaga.");
+        call(button, `Ma diiwaan gelinaysaa ${usd(n)} — ${s?.full_name}?`,
+          "scc_finance_record_graduation_payment_v1", {
+            p_invoice_id: inv.id, p_amount: n, p_payment_method: method.value,
+            p_payer_phone: phone.value.trim() || null, p_transaction_reference: ref.value.trim() || null
+          });
+      };
+      [amount, method, phone, ref].forEach(x => { x.style.marginBottom = "8px"; box.append(x); });
+      box.append(button);
+    } else if (inv && step?.approval_status === "pending" &&
+               ["pending", "in_review"].includes(req.request_status)) {
+      const button = el("button", "Ansixi Finance Clearance", "primary-btn");
+      button.type = "button";
+      button.onclick = () => call(button, `Ma ansixinaysaa Finance Clearance: ${s?.full_name}?`,
+        "scc_finance_clearance", { p_request_id: req.id, p_comments: "Graduation fee verified." });
+      box.append(button);
+    }
+    return box;
+  }
+
+  async function load() {
+    try {
+      const { data: auth } = await db.auth.getSession();
+      if (!auth?.session) return;
+      const me = await get(db.from("profiles").select("institution_id").eq("id", auth.session.user.id).single());
+      const inst = me.institution_id;
+      const [list, invoices, requests, steps] = await Promise.all([
+        get(db.from("students").select("*").eq("institution_id", inst).order("full_name")),
+        get(db.from("invoices").select("*").eq("institution_id", inst).order("created_at", { ascending: false })),
+        get(db.from("scc_requests").select("*").eq("institution_id", inst).order("created_at", { ascending: false })),
+        get(db.from("scc_approval_steps").select("*").eq("institution_id", inst).eq("approval_stage", "finance"))
+      ]);
+      students = list;
+      const linked = new Set(requests.map(r => r.fee_invoice_id));
+      const rows = requests.map(r => card(students.find(s => s.id === r.student_id),
+        invoices.find(i => i.id === r.fee_invoice_id), r, steps.find(x => x.request_id === r.id)));
+      invoices.filter(i => !linked.has(i.id) && i.status !== "cancelled" && /graduat/i.test(i.description || ""))
+        .forEach(i => rows.push(card(students.find(s => s.id === i.student_id), i)));
+      panel.replaceChildren(createForm(), ...(rows.length ? rows : [el("div", "Weli diiwaan qalin-jabin ma jiro.", "empty-state")]));
+    } catch (e) {
+      panel.replaceChildren(el("div", "Xogta lama soo qaadi karin: " + e.message, "empty-state"));
+    }
+  }
+
+  document.querySelector('[data-section="graduation"]').addEventListener("click", load);
+  load();
 })();
 </script>
 </body>
