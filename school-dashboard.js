@@ -3,10 +3,14 @@
 
 /* =========================================================
    GAAWOW EMS - SCHOOL ADMIN DASHBOARD V2
-   Authentication + Institution Verification + Live Statistics
+   Authentication
+   Institution Verification
+   Profile Image
+   Live Dashboard Statistics
    ========================================================= */
 
-const SUPABASE_URL = "https://mytyvqwrxnxpxnxpiicj.supabase.co";
+const SUPABASE_URL =
+  "https://mytyvqwrxnxpxnxpiicj.supabase.co";
 
 const SUPABASE_KEY =
   "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145";
@@ -25,93 +29,180 @@ const supabaseClient = window.supabase.createClient(
 
 let currentInstitutionId = null;
 
-function showNotice(message, type = "info") {
-  const notice = document.getElementById("dashboardNotice");
-  if (!notice) return;
 
-  notice.textContent = message;
-  notice.className = `notice show ${type}`;
-}
+/* =========================================================
+   1. GENERAL UI FUNCTIONS
+   ========================================================= */
 
 function setText(id, value) {
   const element = document.getElementById(id);
   if (element) element.textContent = value;
 }
 
-function showStatError(id) {
-  setText(id, "—");
+function showNotice(message, type = "info") {
+  const notice = document.getElementById("dashboardNotice");
+
+  if (!notice) return;
+
+  notice.textContent = message;
+  notice.className = `notice show ${type}`;
 }
+
+function clearNotice() {
+  const notice = document.getElementById("dashboardNotice");
+
+  if (!notice) return;
+
+  notice.textContent = "";
+  notice.className = "notice";
+}
+
+
+/* =========================================================
+   2. ADMIN PROFILE IMAGE
+   Requires profiles.avatar_url
+   ========================================================= */
+
+async function loadAdminProfileImage(userId, fullName) {
+  const avatar = document.getElementById("adminAvatar");
+  const fallback = document.getElementById("avatarFallback");
+
+  if (!avatar || !fallback) return;
+
+  fallback.textContent =
+    (fullName || "A").trim().charAt(0).toUpperCase();
+
+  avatar.style.display = "none";
+  fallback.style.display = "block";
+  avatar.removeAttribute("src");
+
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("avatar_url")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.warn("Profile image query failed:", error.message);
+    return;
+  }
+
+  const imageUrl = data?.avatar_url;
+
+  if (!imageUrl) return;
+
+  avatar.onload = () => {
+    avatar.style.display = "block";
+    fallback.style.display = "none";
+  };
+
+  avatar.onerror = () => {
+    avatar.style.display = "none";
+    fallback.style.display = "block";
+    console.warn("Admin profile image could not be loaded.");
+  };
+
+  avatar.src = imageUrl;
+}
+
+
+/* =========================================================
+   3. DASHBOARD STATISTICS
+   ========================================================= */
 
 async function countRecords(table, filters = []) {
   let query = supabaseClient
     .from(table)
-    .select("id", { count: "exact", head: true })
+    .select("id", {
+      count: "exact",
+      head: true
+    })
     .eq("institution_id", currentInstitutionId);
 
-  for (const filter of filters) {
+  filters.forEach(filter => {
     query = query.eq(filter.column, filter.value);
-  }
+  });
 
   const { count, error } = await query;
 
   if (error) {
-    console.error(`Count error: ${table}`, error);
-    return { count: null, error };
+    console.error(`${table} count error:`, error);
+    return {
+      count: null,
+      error
+    };
   }
 
-  return { count: count ?? 0, error: null };
+  return {
+    count: count ?? 0,
+    error: null
+  };
 }
 
 async function loadDashboardStatistics() {
   if (!currentInstitutionId) return;
 
-  const jobs = [
+  const statistics = [
     {
-      id: "studentCount",
+      elementId: "studentCount",
       table: "students",
       filters: []
     },
     {
-      id: "teacherCount",
+      elementId: "teacherCount",
       table: "profiles",
-      filters: [{ column: "role", value: "teacher" }]
+      filters: [
+        { column: "role", value: "teacher" }
+      ]
     },
     {
-      id: "parentCount",
+      elementId: "parentCount",
       table: "profiles",
-      filters: [{ column: "role", value: "parent" }]
+      filters: [
+        { column: "role", value: "parent" }
+      ]
     },
     {
-      id: "departmentCount",
+      elementId: "departmentCount",
       table: "departments",
       filters: []
     }
   ];
 
   const results = await Promise.all(
-    jobs.map(job => countRecords(job.table, job.filters))
+    statistics.map(item =>
+      countRecords(item.table, item.filters)
+    )
   );
 
-  let failed = false;
+  let hasErrors = false;
 
   results.forEach((result, index) => {
-    const elementId = jobs[index].id;
+    const elementId = statistics[index].elementId;
 
     if (result.error) {
-      showStatError(elementId);
-      failed = true;
+      setText(elementId, "—");
+      hasErrors = true;
     } else {
-      setText(elementId, result.count.toLocaleString());
+      setText(
+        elementId,
+        result.count.toLocaleString()
+      );
     }
   });
 
-  if (failed) {
+  if (hasErrors) {
     showNotice(
-      "Some statistics could not be loaded. Please check the table names, institution_id columns and Supabase permissions.",
+      "Some statistics could not be loaded. Check database table names, institution_id columns and Supabase permissions.",
       "info"
     );
   }
 }
+
+
+/* =========================================================
+   4. SCHOOL ADMIN AUTHENTICATION
+   ========================================================= */
 
 async function verifySchoolAdmin() {
   try {
@@ -122,7 +213,9 @@ async function verifySchoolAdmin() {
       error: sessionError
     } = await supabaseClient.auth.getSession();
 
-    if (sessionError) throw sessionError;
+    if (sessionError) {
+      throw sessionError;
+    }
 
     if (!session) {
       window.location.replace("login.html");
@@ -136,30 +229,49 @@ async function verifySchoolAdmin() {
       error: profileError
     } = await supabaseClient
       .from("profiles")
-      .select("id, full_name, email, role, is_active, institution_id")
+      .select(
+        "id, full_name, email, role, is_active, institution_id"
+      )
       .eq("id", user.id)
       .single();
 
     if (profileError || !profile) {
       console.error("Profile verification failed:", profileError);
+
       await supabaseClient.auth.signOut();
+
       window.location.replace("login.html");
       return;
     }
 
-    if (profile.role !== "school_admin" || profile.is_active !== true) {
-      showNotice("Access denied. Your account is not an active School Administrator.", "error");
+    if (
+      profile.role !== "school_admin" ||
+      profile.is_active !== true
+    ) {
+      showNotice(
+        "Access denied. Your account is not an active School Administrator.",
+        "error"
+      );
+
       await supabaseClient.auth.signOut();
+
       setTimeout(() => {
         window.location.replace("login.html");
       }, 1800);
+
       return;
     }
 
     if (!profile.institution_id) {
-      showNotice("Your account is not connected to an institution.", "error");
+      showNotice(
+        "Your account is not connected to an institution.",
+        "error"
+      );
       return;
     }
+
+
+    /* Verify institution */
 
     const {
       data: institution,
@@ -171,24 +283,57 @@ async function verifySchoolAdmin() {
       .single();
 
     if (institutionError || !institution) {
-      console.error("Institution verification failed:", institutionError);
-      showNotice("Unable to verify your institution.", "error");
+      console.error(
+        "Institution verification failed:",
+        institutionError
+      );
+
+      showNotice(
+        "Unable to verify your institution.",
+        "error"
+      );
+
       return;
     }
 
     if (institution.is_active !== true) {
-      showNotice("This institution is currently inactive. Contact the system administrator.", "error");
+      showNotice(
+        "This institution is currently inactive. Contact the system administrator.",
+        "error"
+      );
+
       await supabaseClient.auth.signOut();
       return;
     }
 
+
+    /* Save institution context */
+
     currentInstitutionId = institution.id;
 
-    const adminName = profile.full_name || "Administrator";
+
+    /* Display administrator information */
+
+    const adminName =
+      profile.full_name || "Administrator";
 
     setText("adminName", adminName);
     setText("welcomeName", adminName);
-    setText("schoolName", institution.name || "Your Institution");
+    setText(
+      "schoolName",
+      institution.name || "Your Institution"
+    );
+
+
+    /* Load administrator profile image */
+
+    await loadAdminProfileImage(
+      user.id,
+      adminName
+    );
+
+
+    /* Global school admin context */
 
     window.GAAWOW_SCHOOL_ADMIN = {
       userId: user.id,
@@ -198,23 +343,32 @@ async function verifySchoolAdmin() {
       institutionCode: institution.code
     };
 
-    const notice = document.getElementById("dashboardNotice");
-    if (notice) {
-      notice.className = "notice";
-      notice.textContent = "";
-    }
+
+    clearNotice();
+
+
+    /* Load dashboard numbers */
 
     await loadDashboardStatistics();
 
   } catch (error) {
-    console.error("School dashboard error:", error);
+    console.error(
+      "School dashboard error:",
+      error
+    );
 
     showNotice(
-      error.message || "An unexpected error occurred while loading the dashboard.",
+      error.message ||
+      "An unexpected error occurred while loading the dashboard.",
       "error"
     );
   }
 }
+
+
+/* =========================================================
+   5. LOGOUT
+   ========================================================= */
 
 async function logoutSchoolAdmin() {
   const button = document.getElementById("logoutBtn");
@@ -225,7 +379,8 @@ async function logoutSchoolAdmin() {
   }
 
   try {
-    const { error } = await supabaseClient.auth.signOut();
+    const { error } =
+      await supabaseClient.auth.signOut();
 
     if (error) throw error;
 
@@ -234,7 +389,10 @@ async function logoutSchoolAdmin() {
   } catch (error) {
     console.error("Logout error:", error);
 
-    showNotice("Logout failed. Please try again.", "error");
+    showNotice(
+      "Logout failed. Please try again.",
+      "error"
+    );
 
     if (button) {
       button.disabled = false;
@@ -243,11 +401,20 @@ async function logoutSchoolAdmin() {
   }
 }
 
+
+/* =========================================================
+   6. INITIALIZE DASHBOARD
+   ========================================================= */
+
 document.addEventListener("DOMContentLoaded", () => {
-  const logoutButton = document.getElementById("logoutBtn");
+  const logoutButton =
+    document.getElementById("logoutBtn");
 
   if (logoutButton) {
-    logoutButton.addEventListener("click", logoutSchoolAdmin);
+    logoutButton.addEventListener(
+      "click",
+      logoutSchoolAdmin
+    );
   }
 
   verifySchoolAdmin();
