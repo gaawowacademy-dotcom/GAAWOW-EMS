@@ -847,6 +847,7 @@ async function loadAcademicResults() {
         percentage = Number(row.percentage);
 
       } else if (
+        row.score != null && row.score !== "" &&
         Number.isFinite(score) &&
         Number.isFinite(maxScore) &&
         maxScore > 0
