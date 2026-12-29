@@ -40,6 +40,16 @@
   // SAFE HELPERS
   // =====================================================
 
+  async function fetchPaged(build) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await build().order("id").range(from, from + 999);
+      if (error) throw error;
+      all.push(...data);
+      if (data.length < 1000) return all;
+    }
+  }
+
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -217,7 +227,7 @@
     if (!data?.session?.user?.id) {
       msg("Fadlan marka hore ka gal GAAWOW EMS login-kaaga.", "err");
       setTimeout(() => {
-        location.href = "login.html";
+        location.href = "index.html";
       }, 1800);
       return false;
     }
@@ -254,7 +264,7 @@
       await db.auth.signOut();
 
       setTimeout(() => {
-        location.href = "login.html";
+        location.href = "index.html";
       }, 1800);
 
       return false;
@@ -327,20 +337,19 @@
   // =====================================================
 
   async function loadStudents() {
-    let q = db
+    S.students = await fetchPaged(() => {
+let q = db
       .from("students")
       .select("id,institution_id,profile_id,student_id,full_name,phone,status")
       .order("full_name")
-      .limit(3000);
+      ;
 
     if (isInstitutionUser()) {
       q = q.eq("institution_id", S.profile.institution_id);
     }
 
-    const { data, error } = await q;
-    if (error) throw error;
-
-    S.students = data || [];
+    return q;
+});
   }
 
   // =====================================================
@@ -354,18 +363,18 @@
       .from("academic_years")
       .select("id,institution_id,year_name,is_active")
       .order("year_name", { ascending: false })
-      .limit(2000);
+      ;
 
     let classQuery = db
       .from("classes")
       .select("id,institution_id,name,code,is_active,status")
       .order("name")
-      .limit(3000);
+      ;
 
     let enrollmentQuery = db
       .from("enrollments")
       .select("id,institution_id,student_id,class_id,academic_year_id,status")
-      .limit(5000);
+      ;
 
     if (isInstitutionUser()) {
       const institutionId = S.profile.institution_id;
@@ -377,18 +386,18 @@
 
     const [yearsResult, classesResult, enrollmentsResult] =
       await Promise.all([
-        yearQuery,
-        classQuery,
-        enrollmentQuery
+        fetchPaged(() => yearQuery),
+        fetchPaged(() => classQuery),
+        fetchPaged(() => enrollmentQuery)
       ]);
 
-    if (yearsResult.error) throw yearsResult.error;
-    if (classesResult.error) throw classesResult.error;
-    if (enrollmentsResult.error) throw enrollmentsResult.error;
+    
+    
+    
 
-    S.academicYears = yearsResult.data || [];
-    S.classes = classesResult.data || [];
-    S.enrollments = enrollmentsResult.data || [];
+    S.academicYears = yearsResult;
+    S.classes = classesResult;
+    S.enrollments = enrollmentsResult;
   }
 
   function activeEnrollments(institutionId, yearId, classId = null) {
@@ -853,25 +862,22 @@
     S.invoiceError = null;
 
     try {
-      let q = db
+      S.invoices = await fetchPaged(() => {
+let q = db
         .from("invoices")
         .select(`
           id,institution_id,student_id,invoice_number,
           description,amount,paid_amount,due_date,status,created_at
         `)
         .order("created_at", { ascending: false })
-        .limit(1500);
+        ;
 
       if (isInstitutionUser()) {
         q = q.eq("institution_id", S.profile.institution_id);
-      } else if ($("filterInst")?.value) {
-        q = q.eq("institution_id", $("filterInst").value);
-      }
+      } 
 
-      const { data, error } = await q;
-      if (error) throw error;
-
-      S.invoices = data || [];
+      return q;
+});
       invoiceOptions();
 
       return S.invoices;
@@ -891,7 +897,8 @@
     S.paymentError = null;
 
     try {
-      let q = db
+      S.payments = await fetchPaged(() => {
+let q = db
         .from("payments")
         .select(`
           id,institution_id,invoice_id,student_id,amount,currency,
@@ -900,18 +907,14 @@
           receipt_number,receipt_path,metadata
         `)
         .order("created_at", { ascending: false })
-        .limit(2000);
+        ;
 
       if (isInstitutionUser()) {
         q = q.eq("institution_id", S.profile.institution_id);
-      } else if ($("payInst")?.value) {
-        q = q.eq("institution_id", $("payInst").value);
-      }
+      } 
 
-      const { data, error } = await q;
-      if (error) throw error;
-
-      S.payments = data || [];
+      return q;
+});
       updatePaymentSummary();
 
       return S.payments;
@@ -967,18 +970,15 @@
 
       const requestIds = S.sccRequests.map(r => r.id);
 
-      const { data: steps, error: stepsError } = await db
-        .from("scc_approval_steps")
-        .select(`
-          id,request_id,institution_id,student_id,approval_stage,
-          approval_status,assigned_role,signed_by,signed_at,
-          comments,rejection_reason,created_at
-        `)
-        .in("request_id", requestIds);
-
-      if (stepsError) throw stepsError;
-
-      S.sccSteps = steps || [];
+      const steps = [];
+      for (let n = 0; n < requestIds.length; n += 100) {
+        const { data: part, error: stepsError } = await db.from("scc_approval_steps")
+          .select("id,request_id,institution_id,student_id,approval_stage,approval_status,assigned_role,signed_by,signed_at,comments,rejection_reason,created_at")
+          .in("request_id", requestIds.slice(n, n + 100));
+        if (stepsError) throw stepsError;
+        steps.push(...part);
+      }
+      S.sccSteps = steps;
 
     } catch (e) {
       S.sccError = e.message || "Unable to load SCC requests";
@@ -1554,7 +1554,7 @@
 
     const query = $("invoiceSearch")?.value.trim().toLowerCase() || "";
 
-    const rows = S.invoices.filter(i =>
+    const rows = S.invoices.filter(x => !$("filterInst")?.value || String(x.institution_id) === $("filterInst").value).filter(i =>
       matches([
         i.invoice_number,
         studentLabel(i.student_id),
@@ -1898,7 +1898,7 @@
     const query = $("paymentSearch")?.value.trim().toLowerCase() || "";
     const status = $("paymentStatusFilter")?.value || "";
 
-    const rows = S.payments.filter(p => {
+    const rows = S.payments.filter(x => !$("payInst")?.value || String(x.institution_id) === $("payInst").value).filter(p => {
       const m = meta(p);
 
       const searchText = [
@@ -1955,9 +1955,7 @@
                   : ""
               }
 
-              ${
-                pending
-                  ? `<button class="btn-green btn-small" data-review="${esc(p.id)}">
+              ${ canEdit ? `<button class="btn-green btn-small" data-review="${esc(p.id)}">
                        Review
                      </button>`
                   : ""
@@ -2150,15 +2148,17 @@
   // =====================================================
 
   function renderStats() {
-    const valid = S.invoices.filter(i =>
+    const invs = S.invoices.filter(x => !$("filterInst")?.value || String(x.institution_id) === $("filterInst").value);
+    const pays = S.payments.filter(x => !$("payInst")?.value || String(x.institution_id) === $("payInst").value);
+    const valid = invs.filter(i =>
       String(i.status).toLowerCase() !== "cancelled"
     );
 
-    const received = S.payments.filter(p =>
+    const received = pays.filter(p =>
       String(p.status).toLowerCase() === "successful"
     );
 
-    const pending = S.payments.filter(p =>
+    const pending = pays.filter(p =>
       String(p.status).toLowerCase() === "pending"
     );
 
@@ -2173,7 +2173,7 @@
       .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
     if ($("statInvoices")) {
-      $("statInvoices").textContent = S.invoices.length;
+      $("statInvoices").textContent = invs.length;
     }
 
     if ($("statReceived")) {
@@ -2668,6 +2668,7 @@
   }
 
   function openReview(id) {
+    if (!canEditPayments()) return msg("Ma lihid oggolaanshaha Review.", "err");
     const p = payment(id);
 
     if (!p) return msg("Payment lama helin.", "err");
@@ -2707,6 +2708,7 @@
 
   async function saveReview(event) {
     event.preventDefault();
+    if (!canEditPayments()) return msg("Ma lihid oggolaanshaha Review.", "err");
 
     const p = payment(S.editingPayment);
 
@@ -2885,7 +2887,7 @@
         return;
       }
 
-      location.href = "login.html";
+      location.href = "index.html";
     });
 
     on("newInvoiceBtn", "click", openInvoiceForm);
