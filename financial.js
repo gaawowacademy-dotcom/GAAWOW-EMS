@@ -1115,6 +1115,10 @@ let q = db
     return isFinanceManager() || isSuperAdmin();
   }
 
+  function canAddScc() {
+    return ["finance_manager", "school_admin", "super_admin"].includes(role());
+  }
+
   function rpcResult(data) {
     if (data && typeof data === "object" && data.success === false) {
       throw new Error(data.message || "Request was not completed.");
@@ -1137,7 +1141,7 @@ let q = db
   }
 
   function ensureSccRecordButton() {
-    if (!canRecordScc() || $("newSccInvoiceBtn")) return;
+    if (!canAddScc() || $("newSccInvoiceBtn")) return;
 
     const mk = (id, text, bg, fg) => {
       const b = document.createElement("button");
@@ -1150,7 +1154,7 @@ let q = db
       return b;
     };
 
-    const invBtn = mk("newSccInvoiceBtn", "+ Graduation Invoice", "#D4AF37", "#0B1E63");
+    const invBtn = mk("newSccInvoiceBtn", "+ Add SCC Record", "#D4AF37", "#0B1E63");
     const payBtn = mk("newSccPaymentBtn", "+ Record Graduation Payment", "#0B1E63", "#fff");
 
     const anchor = $("refreshScc");
@@ -1164,6 +1168,7 @@ let q = db
     } else return;
 
     invBtn.addEventListener("click", openGraduationInvoice);
+    if (!canRecordScc()) payBtn.style.display = "none";
     payBtn.addEventListener("click", openGraduationPayment);
   }
 
@@ -1232,7 +1237,7 @@ let q = db
   // ---- 1) Create graduation invoice ----
 
   function openGraduationInvoice() {
-    if (!canRecordScc()) {
+    if (!canAddScc()) {
       return msg("Graduation invoice waxaa sameyn kara Finance Manager iyo Super Admin.", "err");
     }
 
