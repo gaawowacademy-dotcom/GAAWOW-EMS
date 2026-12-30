@@ -185,7 +185,7 @@
   }
 
   function canViewScc() {
-    return isFinanceManager() || isSuperAdmin();
+    return ["finance_manager", "school_admin", "super_admin"].includes(role());
   }
 
   function canEditPayments() {
