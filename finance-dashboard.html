@@ -434,6 +434,17 @@ document.querySelectorAll(".table-wrap table").forEach(table => {
         "scc_finance_clearance", { p_request_id: req.id, p_comments: "Graduation fee verified." });
       box.append(button);
     }
+    if (req && step?.approval_status === "pending" && ["pending", "in_review"].includes(req.request_status)) {
+      const reject = el("button", "Diid codsiga", "danger-btn");
+      reject.type = "button"; reject.style.marginLeft = "8px";
+      reject.onclick = () => {
+        const reason = prompt("Sababta diidmada:");
+        if (!reason?.trim()) return;
+        call(reject, `Ma diidaysaa codsiga ${s?.full_name}?`,
+          "scc_stage_reject", { p_request_id: req.id, p_reason: reason.trim() });
+      };
+      box.append(reject);
+    }
     return box;
   }
 
