@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="so">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCC Approvals | GAAWOW EMS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#F4F6FB;color:#18243B}
+header{background:#0B1E63;color:#fff;padding:16px;border-bottom:4px solid #D4AF37}
+main{max-width:640px;margin:auto;padding:14px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 6px 20px rgba(11,30,99,.08)}
+.who{display:flex;gap:12px;align-items:center}
+.pic{width:64px;height:64px;flex:none;border-radius:50%;object-fit:cover;background:#E6EAF1;border:2px solid #D4AF37}
+small{color:#64748b}p{line-height:1.8}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#0B1E63;color:#fff;font-weight:700;font-size:15px}
+a{color:#fff}
+</style>
+</head>
+<body>
+<header><b>SCC Approvals</b> <small id="role" style="color:#D4AF37"></small></header>
+<main id="list"><div class="card">Loading...</div></main>
+<script src="./supabase.js"></script>
+<script>
+const db = window.supabase.createClient("https://mytyvqwrxnxpxnxpiicj.supabase.co",
+  "sb_publishable_2AvWfupkF1b_s0RjIbAi5g_RqLCs145");
+const list = document.getElementById("list");
+const el = (tag, text, cls) => {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+const get = async q => { const { data, error } = await q; if (error) throw error; return data || []; };
+const note = text => list.replaceChildren(el("div", text, "card"));
+
+async function load() {
+  try {
+    const { data } = await db.auth.getSession();
+    if (!data.session) return location.replace("index.html");
+    const me = await get(db.from("profiles").select("role,institution_id,is_active")
+      .eq("id", data.session.user.id).single());
+    const stage = me.is_active && { school_admin: "academic", super_admin: "director" }[me.role];
+    if (!stage) return note("Boggan waxaa geli kara School Admin iyo Super Admin oo keliya.");
+    document.getElementById("role").textContent = stage === "academic" ? "• Academic" : "• Director";
+
+    let query = db.from("scc_requests").select("*").eq("request_status", "in_review")
+      .order("created_at", { ascending: false });
+    if (stage === "academic") query = query.eq("institution_id", me.institution_id);
+    const requests = await get(query);
+    if (!requests.length) return note("Ma jiro codsi sugaya ansixin.");
+
+    const [steps, students, invoices] = await Promise.all([
+      get(db.from("scc_approval_steps").select("*").in("request_id", requests.map(r => r.id))),
+      get(db.from("students").select("*").in("id", requests.map(r => r.student_id))),
+      get(db.from("invoices").select("*").in("id", requests.map(r => r.fee_invoice_id)))
+    ]);
+    list.replaceChildren(...requests.map(r => card(r, stage,
+      steps.filter(s => s.request_id === r.id),
+      students.find(s => s.id === r.student_id),
+      invoices.find(i => i.id === r.fee_invoice_id))));
+  } catch (e) {
+    note("Xogta lama soo qaadi karin: " + e.message);
+  }
+}
+
+function card(request, stage, steps, student, invoice) {
+  const box = el("div", null, "card"), who = el("div", null, "who");
+  const url = student?.photo_url;
+  const pic = el(url ? "img" : "span", null, "pic");
+  if (url) pic.src = url;
+  const info = el("div");
+  info.append(el("strong", student?.full_name || "Arday lama helin"), el("br"),
+    el("small", student?.student_id || ""));
+  who.append(pic, info);
+  const status = name => steps.find(s => s.approval_stage === name)?.approval_status || "—";
+  const text = el("p", `Finance: ${status("finance")} • Academic: ${status("academic")} • Director: ${status("director")}`);
+  const fee = el("small", invoice ? `${invoice.invoice_number}: $${invoice.paid_amount} / $${invoice.amount}` : "");
+  box.append(who, text, fee);
+
+  const ready = status("finance") === "approved" && status(stage) === "pending" &&
+    (stage === "academic" || status("academic") === "approved");
+  if (!ready) {
+    box.append(el("p", stage === "director" && status("academic") === "pending"
+      ? "Waxaa la sugayaa Academic." : "Saxiix kaama sugayo."));
+    return box;
+  }
+  const button = el("button", stage === "academic" ? "Ansixi Academic" : "Ansixi Director");
+  button.type = "button";
+  button.style.marginTop = "12px";
+  button.onclick = async () => {
+    if (!confirm(`Ma ansixinaysaa ${student?.full_name} (${student?.student_id})?`)) return;
+    button.disabled = true;
+    const { data, error } = await db.rpc("scc_stage_approve", { p_request_id: request.id, p_comments: null });
+    if (error || data?.success !== true) {
+      alert("Waa fashilantay: " + (error?.message || "unknown error"));
+      button.disabled = false;
+      return;
+    }
+    alert("Waa la ansixiyay.");
+    load();
+  };
+  box.append(button);
+  return box;
+}
+load();
+</script>
+</body>
+</html>
