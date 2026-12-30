@@ -43,27 +43,62 @@ async function load() {
     if (!stage) return note("Boggan waxaa geli kara School Admin iyo Super Admin oo keliya.");
     document.getElementById("role").textContent = stage === "academic" ? "• Academic" : "• Director";
 
-    let query = db.from("scc_requests").select("*").eq("request_status", "in_review")
+    let query = db.from("scc_requests").select("*")
+      .in("request_status", stage === "director" ? ["in_review", "approved"] : ["in_review"])
       .order("created_at", { ascending: false });
     if (stage === "academic") query = query.eq("institution_id", me.institution_id);
     const requests = await get(query);
     if (!requests.length) return note("Ma jiro codsi sugaya ansixin.");
 
-    const [steps, students, invoices] = await Promise.all([
+    const [steps, students, invoices, certificates] = await Promise.all([
       get(db.from("scc_approval_steps").select("*").in("request_id", requests.map(r => r.id))),
       get(db.from("students").select("*").in("id", requests.map(r => r.student_id))),
-      get(db.from("invoices").select("*").in("id", requests.map(r => r.fee_invoice_id)))
+      get(db.from("invoices").select("*").in("id", requests.map(r => r.fee_invoice_id))),
+      stage === "director" ? get(db.from("certificates").select("*").in("student_id", requests.map(r => r.student_id))) : []
     ]);
     list.replaceChildren(...requests.map(r => card(r, stage,
       steps.filter(s => s.request_id === r.id),
       students.find(s => s.id === r.student_id),
-      invoices.find(i => i.id === r.fee_invoice_id))));
+      invoices.find(i => i.id === r.fee_invoice_id),
+      certificates.filter(c => c.student_id === r.student_id && c.status === "valid"))));
   } catch (e) {
     note("Xogta lama soo qaadi karin: " + e.message);
   }
 }
 
-function card(request, stage, steps, student, invoice) {
+async function act(button, name, args, done) {
+  button.disabled = true;
+  const { data, error } = await db.rpc(name, args);
+  if (error || data?.success !== true) {
+    alert("Waa fashilantay: " + (error?.message || "unknown error"));
+    button.disabled = false;
+    return;
+  }
+  alert(done);
+  load();
+}
+
+function issuePart(request, student, certificates) {
+  const part = el("div");
+  const link = el("a", "1. Samee shahaadada →");
+  link.href = "certificate.html";
+  link.style.color = "#0B4DA2";
+  const select = el("select");
+  select.style.cssText = "width:100%;padding:11px;margin:12px 0;border-radius:8px";
+  select.append(new Option(certificates.length ? "2. Dooro shahaadada" : "Weli shahaado ma leh", ""));
+  certificates.forEach(c => select.append(new Option(c.certificate_no || c.certificate_id || c.id, c.id)));
+  const button = el("button", "3. Ku xir oo dhammee (Issued)");
+  button.type = "button";
+  button.onclick = () => {
+    if (!select.value) return alert("Dooro shahaadada.");
+    if (!confirm(`Ma ku xiraysaa shahaadadan: ${student?.full_name}?`)) return;
+    act(button, "scc_link_certificate", { p_request_id: request.id, p_certificate_id: select.value }, "Waa la dhammeeyay.");
+  };
+  part.append(el("p", "Waa la ansixiyay. Shahaadada ayaa hadhay."), link, select, button);
+  return part;
+}
+
+function card(request, stage, steps, student, invoice, certificates) {
   const box = el("div", null, "card"), who = el("div", null, "who");
   const url = student?.photo_url;
   const pic = el(url ? "img" : "span", null, "pic");
@@ -77,6 +112,10 @@ function card(request, stage, steps, student, invoice) {
   const fee = el("small", invoice ? `${invoice.invoice_number}: $${invoice.paid_amount} / $${invoice.amount}` : "");
   box.append(who, text, fee);
 
+  if (request.request_status === "approved") {
+    box.append(issuePart(request, student, certificates));
+    return box;
+  }
   const ready = status("finance") === "approved" && status(stage) === "pending" &&
     (stage === "academic" || status("academic") === "approved");
   if (!ready) {
@@ -89,17 +128,18 @@ function card(request, stage, steps, student, invoice) {
   button.style.marginTop = "12px";
   button.onclick = async () => {
     if (!confirm(`Ma ansixinaysaa ${student?.full_name} (${student?.student_id})?`)) return;
-    button.disabled = true;
-    const { data, error } = await db.rpc("scc_stage_approve", { p_request_id: request.id, p_comments: null });
-    if (error || data?.success !== true) {
-      alert("Waa fashilantay: " + (error?.message || "unknown error"));
-      button.disabled = false;
-      return;
-    }
-    alert("Waa la ansixiyay.");
-    load();
+    act(button, "scc_stage_approve", { p_request_id: request.id, p_comments: null }, "Waa la ansixiyay.");
   };
-  box.append(button);
+  const reject = el("button", "Diid");
+  reject.type = "button";
+  reject.style.cssText = "margin-top:8px;background:#D94343";
+  reject.onclick = () => {
+    const reason = prompt("Sababta diidmada:");
+    if (!reason?.trim()) return;
+    if (!confirm(`Ma diidaysaa codsiga ${student?.full_name}?`)) return;
+    act(reject, "scc_stage_reject", { p_request_id: request.id, p_reason: reason.trim() }, "Waa la diiday.");
+  };
+  box.append(button, reject);
   return box;
 }
 load();
