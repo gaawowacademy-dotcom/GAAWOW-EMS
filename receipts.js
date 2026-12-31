@@ -2487,6 +2487,11 @@ var qrcode = function() {
   /* ---------- draw: royal navy & gold landscape receipt ---------- */
   function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
 
+  function fitLogo(ctx, img, x, y, size) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.min(size / iw, size / ih);
+    ctx.drawImage(img, x + (size - iw * k) / 2, y + (size - ih * k) / 2, iw * k, ih * k);
+  }
+
   function draw(ctx, m, logo, opts) {
     opts = opts || {};
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -2511,7 +2516,7 @@ var qrcode = function() {
     wave(0); ctx.fillStyle = navy(0, 0, W, 220); ctx.fill();
 
     ctx.save(); ctx.beginPath(); ctx.arc(150, 108, 90, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = gold(ctx, 60, 18, 240, 198); ctx.stroke(); ctx.clip();
-    if (logo) ctx.drawImage(logo, 66, 24, 168, 168); else T(ctx, "G", 150, 148, { size: 120, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    if (logo) fitLogo(ctx, logo, 66, 24, 168); else T(ctx, "G", 150, 148, { size: 120, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
     ctx.restore();
 
     T(ctx, "GAAWOW ACADEMY", 672, 82, { size: 66, family: SERIF, color: gold(ctx, 320, 25, 1000, 110), weight: "800", align: "center", maxWidth: 780 });
@@ -2593,7 +2598,7 @@ var qrcode = function() {
     ctx.beginPath(); ctx.arc(0, 0, 100, 0, 7); ctx.fillStyle = "#FBEBB0"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8A650E"; ctx.stroke();
     arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL • EMS ★ ", 0, 0, 85, `800 15px ${SANS}`, NAVY);
     ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fillStyle = "#FFFDF3"; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
-    if (logo) ctx.drawImage(logo, -60, -64, 120, 120); else T(ctx, "G", 0, 30, { size: 90, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    if (logo) fitLogo(ctx, logo, -60, -62, 120); else T(ctx, "G", 0, 30, { size: 90, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
     ctx.beginPath(); ctx.moveTo(-148, 66); ctx.lineTo(148, 66); ctx.lineTo(128, 93); ctx.lineTo(148, 120); ctx.lineTo(-148, 120); ctx.lineTo(-128, 93); ctx.closePath();
     ctx.fillStyle = paidOk ? navy(-148, 66, 148, 120) : m.stamp.c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, -148, 66, 148, 120); ctx.stroke();
     const word = paidOk ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
@@ -2602,18 +2607,13 @@ var qrcode = function() {
 
     /* signatures */
     const gy = 904;
-    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(70, gy, 420, 3); ctx.fillRect(W - 490, gy, 420, 3);
-    [[280, m.sigLeft, m.leftLabel, m.leftSub], [W - 280, m.sigRight, m.rightLabel, ""]].forEach(([x, sig, label, sub]) => {
-      T(ctx, sig, x, gy - 12, { size: 42, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 410, min: 16 });
+    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(70, gy, 390, 3); ctx.fillRect(W - 466, gy, 390, 3);
+    [[265, m.sigLeft, m.leftLabel, m.leftSub], [W - 271, m.sigRight, m.rightLabel, ""]].forEach(([x, sig, label, sub]) => {
+      T(ctx, sig, x, gy - 12, { size: 42, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 385, min: 16 });
       T(ctx, label, x, gy + 28, { size: 19, color: NAVY, weight: "800", align: "center" });
       if (sub) T(ctx, sub, x, gy + 47, { size: 12, color: MUTED, align: "center", maxWidth: 400, min: 9 });
     });
     if (m.note) T(ctx, `Note: ${m.note}`, 50, by + bh + 26, { size: 14, color: MUTED, weight: "600", maxWidth: 460, min: 9 });
-    if (opts.qr) {
-      drawQR(ctx, opts.qr, 530, 850, 80);
-      T(ctx, "SCAN TO VERIFY", 570, 950, { size: 11, color: NAVY, weight: "800", align: "center" });
-    }
-
     /* footer */
     const foot = dy => { ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, 946 + dy); ctx.bezierCurveTo(380, 990 + dy, 720, 940 + dy, 1020, 958 + dy); ctx.bezierCurveTo(1250, 972 + dy, 1400, 962 + dy, W, 934 + dy); ctx.lineTo(W, H); ctx.closePath(); };
     foot(0); ctx.fillStyle = gold(ctx, 0, 940, W, H); ctx.fill();
@@ -2622,6 +2622,24 @@ var qrcode = function() {
     T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2 + 20, H - 22, { size: 22, color: "#fff", align: "center", maxWidth: 500 });
     T(ctx, `✉ ${CONTACT.email}`, W - 70, H - 22, { size: 22, color: "#fff", align: "right", maxWidth: 420 });
     ctx.lineWidth = 4; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(5, 5, W - 10, H - 10);
+
+    /* framed verification QR: white quiet zone keeps it scannable */
+    if (opts.qr) {
+      ctx.save(); ctx.shadowColor = "rgba(10,26,68,.28)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      rr(ctx, 492, 837, 120, 132, 12); ctx.fillStyle = "#fff"; ctx.fill(); ctx.restore();
+      rr(ctx, 492, 837, 120, 132, 12); ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, 492, 837, 612, 969); ctx.stroke();
+      const q = opts.qr, n = q.getModuleCount(), cell = 98 / n;
+      ctx.fillStyle = NAVY;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(503 + c * cell, 845 + r * cell, cell + 0.4, cell + 0.4);
+      T(ctx, "SCAN TO VERIFY", 552, 961, { size: 11, color: NAVY, weight: "800", align: "center" });
+    }
+
+    /* official logo, centred under the seal */
+    if (logo) {
+      ctx.beginPath(); ctx.arc(780, 938, 39, 0, 7); ctx.fillStyle = "#fff"; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = gold(ctx, 741, 899, 819, 977); ctx.stroke();
+      fitLogo(ctx, logo, 753, 911, 54);
+    }
 
     /* tracing watermark (view-only copies): who looked at it and when */
     if (opts.watermark) {
