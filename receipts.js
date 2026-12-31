@@ -2484,190 +2484,144 @@ var qrcode = function() {
     };
   }
 
-  /* ---------- draw: formal landscape receipt ---------- */
+  /* ---------- draw: royal navy & gold landscape receipt ---------- */
   function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
-
-  /* paper background: soft tint, guilloche security lines, big emblem watermark, corner ornaments */
-  function backdrop(ctx, logo) {
-    const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#FFFFFF"); bg.addColorStop(0.5, "#FFFDF4"); bg.addColorStop(1, "#FFF8E3");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-    /* guilloche: two families of interlaced waves */
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 174, W, H - 174 - 66); ctx.clip();
-    ctx.lineWidth = 1;
-    [[0.012, 16, 0, "rgba(201,162,39,0.10)"], [0.017, 12, 1.7, "rgba(11,58,140,0.055)"]].forEach(([f, amp, ph, col]) => {
-      ctx.strokeStyle = col;
-      for (let base = 170; base < H - 40; base += 13) {
-        ctx.beginPath();
-        for (let x = 0; x <= W; x += 8) { const y = base + amp * Math.sin(x * f + base * 0.045 + ph); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-        ctx.stroke();
-      }
-    });
-    ctx.restore();
-
-    /* large emblem watermark (ring + arc text + logo) */
-    ctx.save(); ctx.translate(W / 2, 560);
-    ctx.lineWidth = 6; ctx.strokeStyle = "rgba(201,162,39,0.13)"; ctx.beginPath(); ctx.arc(0, 0, 300, 0, 7); ctx.stroke();
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 286, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 214, 0, 7); ctx.stroke();
-    arcText(ctx, "GAAWOW ACADEMY ★ ILAYSKA AQOONTA IYO XIRFADDA ★ OFFICIAL DOCUMENT ★ ", 0, 0, 250, `800 20px ${SANS}`, "rgba(168,130,26,0.16)");
-    ctx.globalAlpha = 0.10;
-    if (logo) ctx.drawImage(logo, -190, -190, 380, 380); else T(ctx, "G", 0, 70, { size: 260, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
-    ctx.restore();
-
-    /* corner ornaments inside the frame */
-    ctx.save(); ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.fillStyle = GOLD; ctx.lineWidth = 3;
-    [[26, 192, 1, 1], [W - 26, 192, -1, 1], [26, H - 84, 1, -1], [W - 26, H - 84, -1, -1]].forEach(([x, y, dx, dy]) => {
-      ctx.beginPath(); ctx.moveTo(x, y + dy * 44); ctx.lineTo(x, y); ctx.lineTo(x + dx * 44, y); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x + dx * 10, y + dy * 30); ctx.lineTo(x + dx * 10, y + dy * 10); ctx.lineTo(x + dx * 30, y + dy * 10); ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 3;
-      diamond(ctx, x + dx * 2, y + dy * 2, 5);
-    });
-    ctx.restore();
-  }
 
   function draw(ctx, m, logo, opts) {
     opts = opts || {};
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    backdrop(ctx, logo);
+    const G = "#F2D472";
+    const navy = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, "#06123A"); g.addColorStop(.55, "#0B2A6B"); g.addColorStop(1, "#06123A"); return g; };
+    const panel = (x, y, w, h, r, fill, line) => { rr(ctx, x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); if (line) { ctx.lineWidth = line; ctx.strokeStyle = gold(ctx, x, y, x + w, y + h); ctx.stroke(); } };
+    const card = (x, y, w, h, title, icon) => {
+      ctx.save(); ctx.shadowColor = "rgba(10,26,68,.18)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4; panel(x, y, w, h, 16, "#FFFFFF"); ctx.restore();
+      ctx.save(); rr(ctx, x, y, w, h, 16); ctx.clip(); ctx.fillStyle = navy(x, y, x + w, y); ctx.fillRect(x, y, w, 52); ctx.restore();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = gold(ctx, x, y, x + w, y + h); rr(ctx, x, y, w, h, 16); ctx.stroke();
+      T(ctx, icon, x + 22, y + 36, { size: 26, color: G });
+      T(ctx, title, x + 66, y + 35, { size: 21, color: "#fff", weight: "800", maxWidth: w - 80 });
+    };
 
-    /* header band */
-    const hg = ctx.createLinearGradient(0, 0, W, 0); hg.addColorStop(0, "#0A1A44"); hg.addColorStop(1, "#0B3A8C");
-    ctx.fillStyle = hg; ctx.fillRect(0, 0, W, 168);
-    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(0, 168, W, 6);
-    ctx.fillStyle = gold(ctx, 900, 0, 1100, 168); ctx.globalAlpha = .9;
-    ctx.beginPath(); ctx.moveTo(1010, 0); ctx.lineTo(1040, 0); ctx.lineTo(950, 168); ctx.lineTo(920, 168); ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(1070, 0); ctx.lineTo(1082, 0); ctx.lineTo(992, 168); ctx.lineTo(980, 168); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.save(); ctx.beginPath(); ctx.arc(112, 84, 58, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = gold(ctx, 54, 26, 170, 142); ctx.stroke(); ctx.clip();
-    if (logo) ctx.drawImage(logo, 58, 30, 108, 108); else T(ctx, "G", 112, 118, { size: 84, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#FFFFFF"); bg.addColorStop(1, "#F6F1E4");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    /* header with golden wave */
+    const wave = (dy) => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 190 + dy); ctx.bezierCurveTo(1180, 250 + dy, 900, 170 + dy, 620, 205 + dy); ctx.bezierCurveTo(380, 236 + dy, 170, 240 + dy, 0, 175 + dy); ctx.closePath(); };
+    wave(14); ctx.fillStyle = gold(ctx, 0, 0, W, 240); ctx.fill();
+    wave(4); ctx.fillStyle = "#FFF6D8"; ctx.fill();
+    wave(0); ctx.fillStyle = navy(0, 0, W, 220); ctx.fill();
+
+    ctx.save(); ctx.beginPath(); ctx.arc(150, 108, 90, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = gold(ctx, 60, 18, 240, 198); ctx.stroke(); ctx.clip();
+    if (logo) ctx.drawImage(logo, 66, 24, 168, 168); else T(ctx, "G", 150, 148, { size: 120, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
     ctx.restore();
-    T(ctx, "GAAWOW ACADEMY", 192, 76, { size: 48, family: SERIF, color: "#fff", weight: "800", ls: 1.5, maxWidth: 600 });
-    T(ctx, "Ilayska Aqoonta iyo Xirfadda", 194, 110, { size: 23, color: "#F2D472", weight: "700", maxWidth: 520 });
-    T(ctx, m.institution, 194, 140, { size: 17, color: "#C9D4F2", weight: "500", maxWidth: 520 });
-    T(ctx, m.title, W - 50, 74, { size: 50, family: SERIF, color: "#fff", weight: "800", align: "right", ls: 2, maxWidth: 480, min: 24 });
-    T(ctx, m.subtitle, W - 50, 106, { size: 19, color: "#F2D472", weight: "700", align: "right", ls: 3, maxWidth: 420, min: 11 });
-    T(ctx, `${m.numLabel}:  ${m.num}`, W - 50, 144, { size: 22, color: "#fff", weight: "800", align: "right", maxWidth: 520, min: 12 });
 
-    /* three info cards */
-    const cardY = 198, cardH = 142, xs = [50, 546, 1042], ws = [470, 470, 444];
+    T(ctx, "GAAWOW ACADEMY", 672, 82, { size: 66, family: SERIF, color: gold(ctx, 320, 25, 1000, 110), weight: "800", align: "center", maxWidth: 780 });
+    T(ctx, "Ilayska Aqoonta iyo Xirfadda", 672, 135, { size: 33, family: 'Georgia, "Times New Roman", serif', color: "#fff", weight: "italic 700", align: "center", maxWidth: 520 });
+    ctx.fillStyle = gold(ctx, 320, 0, 1020, 0); ctx.fillRect(318, 122, 72, 3); ctx.fillRect(954, 122, 72, 3);
+    T(ctx, CONTACT.address, 672, 177, { size: 24, color: G, weight: "700", align: "center" });
+
+    /* title box */
+    panel(1102, 30, 408, 176, 26, navy(1102, 30, 1510, 206), 3);
+    T(ctx, m.title, 1306, 86, { size: 38, family: SERIF, color: "#fff", weight: "800", align: "center", maxWidth: 376, min: 20 });
+    ctx.fillStyle = gold(ctx, 1130, 0, 1480, 0); ctx.fillRect(1134, 104, 344, 3);
+    T(ctx, `${m.numLabel === "INVOICE NO" ? "Invoice No" : m.numLabel === "REFERENCE" ? "Reference" : "Receipt No"}: ${m.num}`, 1306, 142, { size: 19, color: "#fff", weight: "700", align: "center", maxWidth: 380, min: 10 });
+    const dl = m.boxes[2].lines[0];
+    T(ctx, `📅 ${dl[0] === "Date" ? "Payment Date" : dl[0]}: ${dl[1]}`, 1306, 180, { size: 19, color: "#fff", weight: "600", align: "center", maxWidth: 380 });
+
+    /* three cards */
+    const cy = 246, ch = 186, xs = [26, 510, 1052], ws = [458, 516, 458], icons = ["👤", "🧾", "💳"];
     m.boxes.forEach((b, i) => {
       const x = xs[i], w = ws[i];
-      rr(ctx, x, cardY, w, cardH, 12); ctx.fillStyle = "rgba(255,254,249,0.80)"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
-      ctx.fillStyle = NAVY; rr(ctx, x, cardY, 8, cardH, 4); ctx.fill();
-      T(ctx, b.label, x + 28, cardY + 30, { size: 15, color: GOLD_D, weight: "800", ls: 2.5 });
-      let ly = cardY + 64;
-      if (b.name) { T(ctx, b.name, x + 28, cardY + 70, { size: 38, family: SCRIPT, color: NAVY, weight: "400", stroke: .9, maxWidth: w - 50, min: 22 }); ly = cardY + 102; }
+      card(x, cy, w, ch, b.label, icons[i]);
+      let ly = cy + 86, step = 37, vx = x + 150;
+      if (b.name) { T(ctx, b.name, x + w / 2, cy + 103, { size: 46, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .9, maxWidth: w - 36, min: 22 }); ly = cy + 141; step = 31; }
       b.lines.forEach((l, j) => {
-        const yy = ly + j * 29;
-        T(ctx, l[0].toUpperCase(), x + 28, yy, { size: 12.5, color: MUTED, weight: "700", ls: 1 });
-        T(ctx, l[1], x + 132, yy, { size: 17, color: INK, weight: "700", maxWidth: w - 156, min: 10 });
+        const y = ly + j * step;
+        T(ctx, `${l[0]}:`, x + 24, y, { size: 19, color: NAVY2, weight: "700", maxWidth: 118 });
+        T(ctx, l[1], vx, y, { size: 20, color: INK, weight: "800", maxWidth: w - 164, min: 10 });
       });
     });
 
-    /* payment history table */
-    const tx = 50, tw = 960, ty = 388;
-    T(ctx, m.tableTitle, tx, ty - 12, { size: 15, color: GOLD_D, weight: "800", ls: 2.5 });
-    rr(ctx, tx, ty, tw, 42, 8); ctx.fillStyle = hg; ctx.fill();
-    const cx = [tx + 20, tx + 72, tx + 232, tx + 452, tx + 662, tx + tw - 20];
-    ["#", "DATE", "METHOD", "REFERENCE", "RECEIPT NO", "AMOUNT"].forEach((h, i) => T(ctx, h, cx[i], ty + 27, { size: 14, color: "#fff", weight: "800", ls: 1.5, align: i === 5 ? "right" : "left" }));
-    let rows = m.rows, extra = 0; if (rows.length > 5) { extra = rows.length - 5; rows = rows.slice(-5); }
-    const rh = 46;
-    rows.forEach((r, i) => {
-      const y = ty + 42 + i * rh;
-      if (r.current) { ctx.fillStyle = "#FFF3CC"; ctx.fillRect(tx, y, tw, rh); ctx.fillStyle = GOLD; ctx.fillRect(tx, y, 6, rh); }
-      else if (i % 2) { ctx.fillStyle = "#F7F9FC"; ctx.fillRect(tx, y, tw, rh); }
-      const wt = r.current ? "800" : "600";
-      T(ctx, String(extra + i + 1), cx[0], y + 30, { size: 17, color: r.current ? GOLD_D : MUTED, weight: "800" });
-      T(ctx, r.date, cx[1], y + 30, { size: 17, color: INK, weight: wt });
-      T(ctx, r.method, cx[2], y + 30, { size: 17, color: INK, weight: wt, maxWidth: 205, min: 10 });
-      T(ctx, r.ref, cx[3], y + 30, { size: 17, color: INK, weight: wt, maxWidth: 200, min: 9 });
-      T(ctx, r.rno, cx[4], y + 30, { size: 15, color: INK, weight: wt, maxWidth: 190, min: 8 });
-      T(ctx, r.amount, cx[5], y + 30, { size: 18, color: NAVY, weight: "800", align: "right", maxWidth: 150, min: 10 });
-      ctx.fillStyle = "#EDE6CB"; ctx.fillRect(tx, y + rh - 1, tw, 1);
+    /* payment history */
+    const tx = 26, tw = 1066, ty = 456, rh = 40;
+    let rows = m.rows, extra = 0; if (rows.length > 4) { extra = rows.length - 4; rows = rows.slice(-4); }
+    const th = 52 + 40 + rows.length * rh;
+    card(tx, ty, tw, th, m.tableTitle, "🕘");
+    ctx.fillStyle = "#0B2A6B"; ctx.fillRect(tx + 2, ty + 54, tw - 4, 38);
+    const edges = [0, 58, 220, 370, 636, 916, tx + tw - tx];
+    const mid = i => tx + (edges[i] + edges[i + 1]) / 2;
+    ["#", "DATE", "METHOD", "REFERENCE", "RECEIPT NO", "AMOUNT"].forEach((h, i) => T(ctx, h, mid(i), ty + 79, { size: 16, color: "#fff", weight: "800", align: "center" }));
+    rows.forEach((r, j) => {
+      const y = ty + 92 + j * rh;
+      if (r.current) { ctx.fillStyle = "#FBE7AE"; ctx.fillRect(tx + 2, y, tw - 4, rh - 2); }
+      [String(extra + j + 1), r.date, r.method, r.ref, r.rno, r.amount].forEach((v, i) =>
+        T(ctx, v, mid(i), y + 27, { size: i === 5 ? 20 : i === 4 ? 15 : 18, color: i === 5 ? NAVY : INK, weight: "800", align: "center", maxWidth: edges[i + 1] - edges[i] - 14, min: 8 }));
+      ctx.fillStyle = "#E5D9AE"; ctx.fillRect(tx + 2, y + rh - 2, tw - 4, 1);
     });
-    if (extra) T(ctx, `+ ${extra} earlier payment${extra > 1 ? "s" : ""}`, tx + 20, ty + 42 + rows.length * rh + 22, { size: 14, color: MUTED, weight: "600" });
-    ctx.lineWidth = 2; ctx.strokeStyle = LINE; rr(ctx, tx, ty, tw, 42 + 5 * rh, 8); ctx.stroke();
+    if (extra) T(ctx, `+ ${extra} earlier`, tx + tw - 20, ty + 35, { size: 15, color: G, weight: "700", align: "right" });
 
     /* account summary */
-    const sx = 1042, sw = 444;
-    rr(ctx, sx, ty, sw, 42, 8); ctx.fillStyle = hg; ctx.fill();
-    T(ctx, m.summaryTitle, sx + 20, ty + 27, { size: 14, color: "#fff", weight: "800", ls: 2 });
-    const sh = 42 + 5 * rh; rr(ctx, sx, ty, sw, sh, 8); ctx.lineWidth = 2; ctx.strokeStyle = LINE; ctx.stroke();
-    const n = m.summary.length, srh = Math.min(62, (sh - 42) / n);
+    const sx = 1116, sw = 394, srh = 39;
+    card(sx, 448, sw, 54 + m.summary.length * srh + 6, m.summaryTitle, "💰");
     m.summary.forEach((r, i) => {
-      const y = ty + 42 + i * srh;
-      if (r[3]) { ctx.fillStyle = "#FFF3CC"; ctx.fillRect(sx + 1, y, sw - 2, srh); }
-      if (r[4]) { ctx.fillStyle = "#F4F6FB"; ctx.fillRect(sx + 1, y, sw - 2, srh); }
-      T(ctx, r[0], sx + 22, y + srh / 2 + 7, { size: 19, color: MUTED, weight: "700", maxWidth: 190 });
-      T(ctx, r[1], sx + sw - 22, y + srh / 2 + 8, { size: r[4] ? 26 : 22, color: r[2], weight: "800", align: "right", maxWidth: 220, min: 12 });
-      ctx.fillStyle = "#EDE6CB"; ctx.fillRect(sx, y + srh - 1, sw, 1);
+      const y = 502 + i * srh;
+      if (r[3]) { ctx.fillStyle = "#FBE7AE"; ctx.fillRect(sx + 2, y, sw - 4, srh); }
+      T(ctx, r[0], sx + 18, y + 26, { size: 17, color: INK, weight: "700", maxWidth: 208 });
+      T(ctx, r[1], sx + sw - 18, y + 27, { size: 20, color: r[2], weight: "800", align: "right", maxWidth: 140, min: 11 });
+      ctx.fillStyle = "#E5D9AE"; ctx.fillRect(sx + 2, y + srh - 1, sw - 4, 1);
     });
 
-    /* amount banner: received | remaining | stamp */
-    const by = 672, bh = 100;
-    rr(ctx, 50, by, W - 100, bh, 14); const bg = ctx.createLinearGradient(50, by, W - 50, by); bg.addColorStop(0, "#FFF8E1"); bg.addColorStop(1, "#F8E7A8"); ctx.fillStyle = bg; ctx.fill();
-    ctx.lineWidth = 2.5; ctx.strokeStyle = gold(ctx, 50, by, W, by + bh); ctx.stroke();
-    ctx.fillStyle = gold(ctx, 50, by, 70, by + bh); rr(ctx, 50, by, 10, bh, 5); ctx.fill();
-    T(ctx, m.banner.l1, 86, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3 });
-    T(ctx, m.banner.a1, 86, by + 80, { size: 46, family: SERIF, color: NAVY, weight: "800", maxWidth: 380, min: 20 });
-    if (m.banner.l2) {
-      ctx.fillStyle = GOLD; ctx.fillRect(500, by + 16, 2, bh - 32);
-      T(ctx, m.banner.l2, 530, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3 });
-      T(ctx, m.banner.a2, 530, by + 80, { size: 46, family: SERIF, color: m.banner.c2, weight: "800", maxWidth: 380, min: 20 });
-      ctx.fillStyle = GOLD; ctx.fillRect(950, by + 16, 2, bh - 32);
-    }
-    T(ctx, "STATUS", 1220, by + 32, { size: 16, color: NAVY, weight: "800", ls: 3, align: "center" });
-    T(ctx, m.stamp.t, 1220, by + 76, { size: 34, family: SERIF, color: m.stamp.c, weight: "800", align: "center", ls: 1, maxWidth: 440, min: 16 });
-    T(ctx, `In words: ${m.banner.words}`, 50, by + bh + 28, { size: 18, color: NAVY, weight: "700", maxWidth: W - 100, min: 10 });
-    if (m.note) T(ctx, `Note: ${m.note}`, 50, by + bh + 54, { size: 15, color: MUTED, weight: "600", maxWidth: W - 100, min: 9 });
+    /* amount and status ribbons */
+    const by = Math.max(676, Math.min(718, ty + th + 26)), bh = 116;
+    ctx.fillStyle = gold(ctx, 0, by, W, by + bh);
+    ctx.beginPath(); ctx.moveTo(0, by + 38); ctx.bezierCurveTo(300, by + 150, 520, by + 20, 768, by + 76); ctx.bezierCurveTo(1040, by + 140, 1280, by + 30, W, by + 44); ctx.lineTo(W, by + 66); ctx.bezierCurveTo(1280, by + 60, 1040, by + 165, 768, by + 102); ctx.bezierCurveTo(500, by + 45, 290, by + 180, 0, by + 66); ctx.closePath(); ctx.fill();
+    panel(50, by, 520, bh, 34, navy(50, by, 570, by + bh), 5);
+    T(ctx, "💰", 80, by + 80, { size: 60, color: G });
+    T(ctx, m.banner.l1, 190, by + 36, { size: 22, color: "#fff", weight: "800", maxWidth: 350 });
+    T(ctx, m.banner.a1, 190, by + 94, { size: 56, family: SERIF, color: G, weight: "800", maxWidth: 355, min: 22 });
+    panel(1040, by + 8, 460, bh - 14, 34, navy(1040, by, 1500, by + bh), 5);
+    const paidOk = /^PAID/.test(m.stamp.t), sc = paidOk ? G : /^PARTIAL/.test(m.stamp.t) || m.stamp.t === "PENDING" ? "#FDBA74" : "#FCA5A5";
+    ctx.beginPath(); ctx.arc(1104, by + 59, 32, 0, 7); ctx.lineWidth = 5; ctx.strokeStyle = sc; ctx.stroke();
+    T(ctx, paidOk ? "✓" : "!", 1104, by + 74, { size: 42, color: sc, weight: "800", align: "center" });
+    T(ctx, "STATUS", 1158, by + 44, { size: 22, color: "#fff", weight: "800" });
+    T(ctx, m.stamp.t, 1158, by + 86, { size: 34, family: SERIF, color: sc, weight: "800", maxWidth: 322, min: 16 });
 
-    /* signatures (automatic) + seal */
-    const gy = 892;
-    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(70, gy, 340, 3); ctx.fillRect(W - 410, gy, 340, 3);
-    T(ctx, m.sigLeft, 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
-    T(ctx, m.leftLabel, 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
-    T(ctx, m.leftSub, 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
-    T(ctx, m.sigRight, W - 240, gy - 10, { size: 36, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 330, min: 16 });
-    T(ctx, m.rightLabel, W - 240, gy + 26, { size: 16, color: NAVY, weight: "800", align: "center", ls: 1.5 });
-    T(ctx, m.sigRight, W - 240, gy + 48, { size: 14, color: MUTED, weight: "500", align: "center", maxWidth: 330, min: 9 });
-    /* centre stamp: professional golden seal (scalloped edge, double ring, arc text, logo, status ribbon) */
-    ctx.save(); ctx.translate(780, gy - 40); ctx.rotate(-0.08);
-    ctx.shadowColor = "rgba(120,85,10,.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-    ctx.beginPath();
-    for (let i = 0; i < 96; i++) { const r = i % 2 ? 76 : 82, a = (Math.PI * 2 * i) / 96; ctx.lineTo(r * Math.cos(a), r * Math.sin(a)); }
-    ctx.closePath(); ctx.fillStyle = gold(ctx, -82, -82, 82, 82); ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fillStyle = gold(ctx, 70, -70, -70, 70); ctx.fill();
-    const face = ctx.createRadialGradient(-14, -18, 6, 0, 0, 66); face.addColorStop(0, "#FFF9E0"); face.addColorStop(1, "#F2DC8E");
-    ctx.beginPath(); ctx.arc(0, 0, 65, 0, 7); ctx.fillStyle = face; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.strokeStyle = "#8A650E"; ctx.beginPath(); ctx.arc(0, 0, 65, 0, 7); ctx.stroke();
-    arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL RECEIPT ★ ", 0, 0, 54, `800 11px ${SANS}`, "#6B4D08");
-    ctx.lineWidth = 1.2; ctx.strokeStyle = "#8A650E"; ctx.beginPath(); ctx.arc(0, 0, 42, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 0, 61, 0, 7); ctx.lineWidth = 0.8; ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 41, 0, 7); ctx.clip(); ctx.fillStyle = "#FFFDF3"; ctx.fillRect(-41, -41, 82, 82);
-    ctx.globalAlpha = 0.92;
-    if (logo) ctx.drawImage(logo, -39, -42, 78, 78); else T(ctx, "G", 0, 18, { size: 58, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
-    ctx.restore();
-    const word = /^PAID/.test(m.stamp.t) ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
-    ctx.translate(0, 26); ctx.rotate(-0.12);
-    ctx.shadowColor = "rgba(0,0,0,.28)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-    ctx.beginPath(); ctx.moveTo(-76, -17); ctx.lineTo(76, -17); ctx.lineTo(68, 0); ctx.lineTo(76, 17); ctx.lineTo(-76, 17); ctx.lineTo(-68, 0); ctx.closePath();
-    ctx.fillStyle = m.stamp.c; ctx.fill(); ctx.shadowColor = "transparent";
-    ctx.lineWidth = 2; ctx.strokeStyle = gold(ctx, -76, -17, 76, 17); ctx.stroke();
-    T(ctx, word, 0, 8, { size: 23, family: SERIF, color: "#fff", weight: "800", align: "center", ls: 3, maxWidth: 108, min: 11 });
+    /* golden seal */
+    ctx.save(); ctx.translate(780, by + 62);
+    ctx.shadowColor = "rgba(120,85,10,.45)"; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+    ctx.beginPath(); for (let i = 0; i < 96; i++) { const r = i % 2 ? 112 : 120, a = Math.PI * 2 * i / 96; ctx.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+    ctx.closePath(); ctx.fillStyle = gold(ctx, -120, -120, 120, 120); ctx.fill(); ctx.shadowColor = "transparent";
+    ctx.beginPath(); ctx.arc(0, 0, 100, 0, 7); ctx.fillStyle = "#FBEBB0"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8A650E"; ctx.stroke();
+    arcText(ctx, "GAAWOW ACADEMY ★ OFFICIAL • EMS ★ ", 0, 0, 85, `800 15px ${SANS}`, NAVY);
+    ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.fillStyle = "#FFFDF3"; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    if (logo) ctx.drawImage(logo, -60, -64, 120, 120); else T(ctx, "G", 0, 30, { size: 90, family: SERIF, color: GOLD_D, weight: "800", align: "center" });
+    ctx.beginPath(); ctx.moveTo(-148, 66); ctx.lineTo(148, 66); ctx.lineTo(128, 93); ctx.lineTo(148, 120); ctx.lineTo(-148, 120); ctx.lineTo(-128, 93); ctx.closePath();
+    ctx.fillStyle = paidOk ? navy(-148, 66, 148, 120) : m.stamp.c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, -148, 66, 148, 120); ctx.stroke();
+    const word = paidOk ? "PAID" : /^PARTIAL/.test(m.stamp.t) ? "PARTIAL" : m.stamp.t;
+    T(ctx, `★ ${word} ★`, 0, 106, { size: 36, family: SERIF, color: G, weight: "800", align: "center", maxWidth: 240, min: 14 });
     ctx.restore();
 
-    /* verification QR (official receipts) */
+    /* signatures */
+    const gy = 904;
+    ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(70, gy, 420, 3); ctx.fillRect(W - 490, gy, 420, 3);
+    [[280, m.sigLeft, m.leftLabel, m.leftSub], [W - 280, m.sigRight, m.rightLabel, ""]].forEach(([x, sig, label, sub]) => {
+      T(ctx, sig, x, gy - 12, { size: 42, family: SCRIPT, color: NAVY, weight: "400", align: "center", stroke: .7, maxWidth: 410, min: 16 });
+      T(ctx, label, x, gy + 28, { size: 19, color: NAVY, weight: "800", align: "center" });
+      if (sub) T(ctx, sub, x, gy + 47, { size: 12, color: MUTED, align: "center", maxWidth: 400, min: 9 });
+    });
+    if (m.note) T(ctx, `Note: ${m.note}`, 50, by + bh + 26, { size: 14, color: MUTED, weight: "600", maxWidth: 460, min: 9 });
     if (opts.qr) {
-      drawQR(ctx, opts.qr, 520, 800, 96);
-      T(ctx, "SCAN TO VERIFY", 568, 922, { size: 12, color: NAVY, weight: "800", align: "center", ls: 1.5 });
+      drawQR(ctx, opts.qr, 530, 850, 80);
+      T(ctx, "SCAN TO VERIFY", 570, 950, { size: 11, color: NAVY, weight: "800", align: "center" });
     }
-    T(ctx, "Thank you for your payment • Computer-generated document, valid without a physical stamp.", 780, 948, { size: 13, color: MUTED, weight: "500", align: "center", maxWidth: 900, min: 9 });
 
     /* footer */
-    ctx.fillStyle = hg; ctx.fillRect(0, H - 62, W, 62); ctx.fillStyle = gold(ctx, 0, 0, W, 0); ctx.fillRect(0, H - 66, W, 4);
-    T(ctx, `📍 ${CONTACT.address}`, 60, H - 24, { size: 19, color: "#fff", maxWidth: 400 });
-    T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2, H - 24, { size: 19, color: "#fff", align: "center", maxWidth: 480 });
-    T(ctx, `✉ ${CONTACT.email}`, W - 60, H - 24, { size: 19, color: "#fff", align: "right", maxWidth: 400 });
-    ctx.lineWidth = 3; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(8, 8, W - 16, H - 16);
+    const foot = dy => { ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, 946 + dy); ctx.bezierCurveTo(380, 990 + dy, 720, 940 + dy, 1020, 958 + dy); ctx.bezierCurveTo(1250, 972 + dy, 1400, 962 + dy, W, 934 + dy); ctx.lineTo(W, H); ctx.closePath(); };
+    foot(0); ctx.fillStyle = gold(ctx, 0, 940, W, H); ctx.fill();
+    foot(9); ctx.fillStyle = navy(0, 955, W, H); ctx.fill();
+    T(ctx, `📍 ${CONTACT.address}`, 90, H - 22, { size: 22, color: "#fff", maxWidth: 400 });
+    T(ctx, `📞 ${CONTACT.phones.join(" | ")}`, W / 2 + 20, H - 22, { size: 22, color: "#fff", align: "center", maxWidth: 500 });
+    T(ctx, `✉ ${CONTACT.email}`, W - 70, H - 22, { size: 22, color: "#fff", align: "right", maxWidth: 420 });
+    ctx.lineWidth = 4; ctx.strokeStyle = gold(ctx, 0, 0, W, H); ctx.strokeRect(5, 5, W - 10, H - 10);
 
     /* tracing watermark (view-only copies): who looked at it and when */
     if (opts.watermark) {
